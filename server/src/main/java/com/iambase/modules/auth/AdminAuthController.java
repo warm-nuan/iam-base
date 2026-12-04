@@ -4,6 +4,7 @@ import com.iambase.common.BizException;
 import com.iambase.common.ClientIps;
 import com.iambase.common.R;
 import com.iambase.modules.audit.AuditLog;
+import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.service.SysMenuService;
 import com.iambase.modules.system.service.SysUserService;
@@ -36,14 +37,16 @@ public class AdminAuthController {
         this.menuService = menuService;
     }
 
-    public record LoginReq(@NotBlank String username, @NotBlank String password) {}
+    /** captcha：连续密码失败达到阈值后必填（错误码 4001 提示前端弹出滑块） */
+    public record LoginReq(@NotBlank String username, @NotBlank String password,
+                           SlideCaptchaService.Attempt captcha) {}
     public record RefreshReq(@NotBlank String refreshToken) {}
     public record TokenPair(String accessToken, String refreshToken) {}
 
     @PostMapping("/login")
     @AuditLog(module = "认证", action = "管理员登录")
     public R<TokenPair> login(@Valid @RequestBody LoginReq req) {
-        SysUser user = userService.login(req.username(), req.password());
+        SysUser user = userService.login(req.username(), req.password(), req.captcha());
         return R.ok(issue(user));
     }
 

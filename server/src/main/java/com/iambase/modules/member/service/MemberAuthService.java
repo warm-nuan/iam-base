@@ -3,6 +3,7 @@ package com.iambase.modules.member.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.iambase.common.BizException;
 import com.iambase.config.IamProperties;
+import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.member.entity.MemberAuth;
 import com.iambase.modules.member.entity.MemberLoginLog;
 import com.iambase.modules.member.entity.MemberUser;
@@ -12,6 +13,7 @@ import com.iambase.modules.member.mapper.MemberUserMapper;
 import com.iambase.modules.member.sms.SmsCodeService;
 import com.iambase.modules.member.wechat.WeChatClient;
 import com.iambase.security.Domain;
+import com.iambase.security.LoginGuardService;
 import com.iambase.security.TokenService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,6 +43,7 @@ public class MemberAuthService {
     private final SmsCodeService smsCodeService;
     private final WeChatClient weChatClient;
     private final IamProperties props;
+    private final LoginGuardService loginGuard;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public MemberAuthService(MemberUserMapper memberUserMapper,
@@ -49,7 +52,8 @@ public class MemberAuthService {
                              TokenService tokenService,
                              SmsCodeService smsCodeService,
                              WeChatClient weChatClient,
-                             IamProperties props) {
+                             IamProperties props,
+                             LoginGuardService loginGuard) {
         this.memberUserMapper = memberUserMapper;
         this.authMapper = authMapper;
         this.loginLogMapper = loginLogMapper;
@@ -57,6 +61,7 @@ public class MemberAuthService {
         this.smsCodeService = smsCodeService;
         this.weChatClient = weChatClient;
         this.props = props;
+        this.loginGuard = loginGuard;
     }
 
     // ────────────────────────── 注册 / 登录 ──────────────────────────
@@ -82,8 +87,15 @@ public class MemberAuthService {
         return issue(member, "phone", phone, ip, userAgent);
     }
 
+    /**
+     * 密码登录：锁定检查 → 滑块验证（连续失败达到阈值后）→ 密码校验。
+     * 密码错误累计失败次数，达到上限锁定 24 小时（到期自动解锁）。
+     */
     public MemberTokens loginPassword(String identifier, String password,
-                                      String ip, String userAgent) {
+                                      String ip, String userAgent,
+                                      SlideCaptchaService.Attempt captcha) {
+        String guardKey = LoginGuardService.memberKey(identifier);
+        loginGuard.checkAndVerifyCaptcha(guardKey, captcha);
         List<MemberAuth> auths = authMapper.selectList(
                 Wrappers.<MemberAuth>lambdaQuery()
                         .eq(MemberAuth::getIdentifier, identifier)
@@ -97,9 +109,11 @@ public class MemberAuthService {
             }
         }
         if (matched == null) {
-            failLog("password", identifier, ip, userAgent, "账号或密码错误");
-            throw new BizException("账号或密码错误");
+            BizException error = loginGuard.onPasswordFail(guardKey);
+            failLog("password", identifier, ip, userAgent, error.getMessage());
+            throw error;
         }
+        loginGuard.clear(guardKey);
         return loginChecked(matched, "password", identifier, ip, userAgent);
     }
 
@@ -110,6 +124,8 @@ public class MemberAuthService {
             failLog("phone", phone, ip, userAgent, "该手机号未注册");
             throw new BizException("该手机号未注册");
         }
+        // 短信验证成功即证明身份归属，顺带清空该手机号的密码失败计数
+        loginGuard.clear(LoginGuardService.memberKey(phone));
         return loginChecked(auth, "phone", phone, ip, userAgent);
     }
 

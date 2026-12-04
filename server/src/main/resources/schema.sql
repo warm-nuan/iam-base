@@ -76,8 +76,7 @@ CREATE TABLE IF NOT EXISTS sys_audit_log (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='操作审计日志';
 
 -- ── 共享基础设施：两域共用的 refresh token 存储 ────────────
-CREATE TABLE IF NOT EXISTS sys_refresh_token (
-    id         BIGINT      NOT NULL PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS sys_refresh_token (    id         BIGINT      NOT NULL PRIMARY KEY,
     token_hash CHAR(64)    NOT NULL,
     domain     VARCHAR(16) NOT NULL COMMENT 'admin / member',
     user_id    BIGINT      NOT NULL,
@@ -87,6 +86,15 @@ CREATE TABLE IF NOT EXISTS sys_refresh_token (
     UNIQUE KEY uk_token_hash (token_hash),
     KEY idx_user (domain, user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='refresh token（存SHA-256摘要，轮换制）';
+
+-- ── 共享基础设施：登录失败保护（两域共用，按 guard_key 隔离）──
+CREATE TABLE IF NOT EXISTS sys_login_guard (
+    guard_key    VARCHAR(191) NOT NULL COMMENT 'admin:用户名 / member:手机号等标识',
+    fail_count   INT          NOT NULL DEFAULT 0 COMMENT '连续密码错误次数',
+    locked_until DATETIME              DEFAULT NULL COMMENT '锁定截止时间，NULL 未锁定；到期视为自动解锁',
+    updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (guard_key)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='登录失败保护（滑块验证码阈值 / 锁定）';
 
 -- ── 会员域 ────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS member_user (

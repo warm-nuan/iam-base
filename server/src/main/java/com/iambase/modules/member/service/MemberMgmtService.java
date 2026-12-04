@@ -10,6 +10,7 @@ import com.iambase.modules.member.mapper.MemberAuthMapper;
 import com.iambase.modules.member.mapper.MemberLoginLogMapper;
 import com.iambase.modules.member.mapper.MemberUserMapper;
 import com.iambase.security.Domain;
+import com.iambase.security.LoginGuardService;
 import com.iambase.security.TokenService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,16 +29,19 @@ public class MemberMgmtService {
     private final MemberAuthMapper authMapper;
     private final MemberLoginLogMapper loginLogMapper;
     private final TokenService tokenService;
+    private final LoginGuardService loginGuard;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public MemberMgmtService(MemberUserMapper memberUserMapper,
                              MemberAuthMapper authMapper,
                              MemberLoginLogMapper loginLogMapper,
-                             TokenService tokenService) {
+                             TokenService tokenService,
+                             LoginGuardService loginGuard) {
         this.memberUserMapper = memberUserMapper;
         this.authMapper = authMapper;
         this.loginLogMapper = loginLogMapper;
         this.tokenService = tokenService;
+        this.loginGuard = loginGuard;
     }
 
     public Page<MemberUser> page(long page, long size, String keyword,
@@ -78,7 +82,17 @@ public class MemberMgmtService {
         auths.forEach(auth -> {
             auth.setCredential(hash);
             authMapper.updateById(auth);
+            // 重置密码视为找回账号：清空该身份的登录失败计数与锁定
+            loginGuard.clear(LoginGuardService.memberKey(auth.getIdentifier()));
         });
+    }
+
+    /** 解除会员全部登录身份的锁定并清空失败计数（管理端「解锁」按钮） */
+    public void unlock(Long id) {
+        require(id);
+        authMapper.selectList(Wrappers.<MemberAuth>lambdaQuery()
+                        .eq(MemberAuth::getMemberId, id))
+                .forEach(auth -> loginGuard.clear(LoginGuardService.memberKey(auth.getIdentifier())));
     }
 
     public List<MemberAuth> authsOf(Long id) {

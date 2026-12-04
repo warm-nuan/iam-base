@@ -1,55 +1,63 @@
 <template>
-  <el-card>
-    <div class="toolbar">
-      <el-input
-        v-model="query.keyword"
-        placeholder="用户名 / 昵称"
-        clearable
-        style="width: 200px"
-        @keyup.enter="load"
-      />
-      <el-select v-model="query.status" placeholder="状态" clearable style="width: 110px">
-        <el-option label="启用" :value="1" />
-        <el-option label="禁用" :value="0" />
-      </el-select>
-      <el-button type="primary" @click="load">查询</el-button>
-      <el-button v-perm="'user:create'" type="primary" plain @click="openCreate">新增用户</el-button>
-    </div>
+  <div class="page">
+    <section class="panel">
+      <div class="panel-toolbar">
+        <el-input
+          v-model="query.keyword"
+          placeholder="用户名 / 昵称"
+          clearable
+          style="width: 220px"
+          :prefix-icon="Search"
+          @keyup.enter="load"
+        />
+        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
+          <el-option label="启用" :value="1" />
+          <el-option label="禁用" :value="0" />
+        </el-select>
+        <span class="spacer" />
+        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button v-perm="'user:create'" type="primary" :icon="Plus" @click="openCreate">
+          新增用户
+        </el-button>
+      </div>
 
-    <el-table :data="rows" v-loading="loading" stripe>
-      <el-table-column prop="username" label="用户名" width="140" />
-      <el-table-column prop="nickname" label="昵称" width="140" />
-      <el-table-column prop="phone" label="手机号" width="130" />
-      <el-table-column prop="email" label="邮箱" min-width="160" />
-      <el-table-column label="状态" width="80">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'">
-            {{ row.status === 1 ? '启用' : '禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" width="170" />
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="{ row }">
-          <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-perm="'user:update'" link type="primary" @click="openRoles(row)">分配角色</el-button>
-          <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">重置密码</el-button>
-          <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table :data="rows" v-loading="loading" class="iam-table">
+        <el-table-column prop="username" label="用户名" min-width="110" />
+        <el-table-column prop="nickname" label="昵称" min-width="110" />
+        <el-table-column prop="phone" label="手机号" width="130" class-name="mono" />
+        <el-table-column prop="email" label="邮箱" min-width="170" />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
+              {{ row.status === 1 ? '启用' : '禁用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" width="170" class-name="mono" />
+        <el-table-column label="操作" width="300" fixed="right">
+          <template #default="{ row }">
+            <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-perm="'user:update'" link type="primary" @click="openRoles(row)">分配角色</el-button>
+            <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">重置密码</el-button>
+            <el-button v-perm="'user:unlock'" link type="info" @click="unlock(row)">解锁</el-button>
+            <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <el-pagination
-      class="pager"
-      layout="total, prev, pager, next, sizes"
-      :total="total"
-      v-model:current-page="query.page"
-      v-model:page-size="query.size"
-      @change="load"
-    />
+      <div class="panel-foot">
+        <el-pagination
+          layout="total, prev, pager, next, sizes"
+          :total="total"
+          v-model:current-page="query.page"
+          v-model:page-size="query.size"
+          @change="load"
+        />
+      </div>
+    </section>
 
     <!-- 新增/编辑 -->
-    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增用户' : '编辑用户'" width="480px">
+    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增用户' : '编辑用户'" width="500px">
       <el-form :model="dialog.form" label-width="80px">
         <el-form-item label="用户名" required>
           <el-input v-model="dialog.form.username" :disabled="!dialog.isCreate" />
@@ -61,7 +69,7 @@
         <el-form-item label="手机号"><el-input v-model="dialog.form.phone" /></el-form-item>
         <el-form-item label="邮箱"><el-input v-model="dialog.form.email" /></el-form-item>
         <el-form-item v-if="dialog.isCreate" label="角色">
-          <el-select v-model="dialog.form.roleIds" multiple style="width: 100%">
+          <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" placeholder="选择角色">
             <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
         </el-form-item>
@@ -76,8 +84,8 @@
     </el-dialog>
 
     <!-- 分配角色 -->
-    <el-dialog v-model="rolesDialog.visible" title="分配角色" width="420px">
-      <el-select v-model="rolesDialog.roleIds" multiple style="width: 100%">
+    <el-dialog v-model="rolesDialog.visible" title="分配角色" width="440px">
+      <el-select v-model="rolesDialog.roleIds" multiple style="width: 100%" placeholder="选择角色">
         <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
       </el-select>
       <template #footer>
@@ -94,12 +102,13 @@
         <el-button type="primary" @click="savePwd">确定</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Search } from '@element-plus/icons-vue'
 import { userApi, roleApi } from '@/api/system'
 
 const loading = ref(false)
@@ -188,6 +197,17 @@ async function savePwd() {
   pwdDialog.visible = false
 }
 
+/** 解除密码连续错误导致的登录锁定（未锁定时无副作用） */
+async function unlock(row: any) {
+  await ElMessageBox.confirm(
+    `解除用户「${row.username}」的登录锁定并清空失败次数？`,
+    '解锁确认',
+    { type: 'info' },
+  )
+  await userApi.unlock(row.id)
+  ElMessage.success('已解锁')
+}
+
 async function remove(row: any) {
   await ElMessageBox.confirm(`确定删除用户「${row.username}」？`, '删除确认', { type: 'warning' })
   await userApi.remove(row.id)
@@ -200,15 +220,3 @@ onMounted(() => {
   loadRoles()
 })
 </script>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-</style>

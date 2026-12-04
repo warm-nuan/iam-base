@@ -3,11 +3,13 @@ package com.iambase.modules.system.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.iambase.common.BizException;
+import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.entity.SysUserRole;
 import com.iambase.modules.system.mapper.SysUserMapper;
 import com.iambase.modules.system.mapper.SysUserRoleMapper;
 import com.iambase.security.Domain;
+import com.iambase.security.LoginGuardService;
 import com.iambase.security.TokenService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,13 +27,15 @@ public class SysUserService {
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final TokenService tokenService;
+    private final LoginGuardService loginGuard;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public SysUserService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper,
-                          TokenService tokenService) {
+                          TokenService tokenService, LoginGuardService loginGuard) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.tokenService = tokenService;
+        this.loginGuard = loginGuard;
     }
 
     public Page<SysUser> page(long page, long size, String keyword, Integer status) {
@@ -87,6 +91,8 @@ public class SysUserService {
         user.setTokenVersion(user.getTokenVersion() + 1);
         userMapper.updateById(user);
         tokenService.revokeAllRefreshTokens(Domain.ADMIN, id);
+        // 重置密码视为找回账号：清空登录失败计数与锁定
+        loginGuard.clear(LoginGuardService.adminKey(user.getUsername()));
     }
 
     @Transactional
@@ -114,16 +120,29 @@ public class SysUserService {
         tokenService.revokeAllRefreshTokens(Domain.ADMIN, id);
     }
 
-    public SysUser login(String username, String password) {
+    /**
+     * 管理员登录：锁定检查 → 滑块验证（连续失败达到阈值后）→ 密码校验。
+     * 密码错误会累计失败次数并给出提示；达到上限锁定账号 24 小时（到期自动解锁）。
+     */
+    public SysUser login(String username, String password, SlideCaptchaService.Attempt captcha) {
+        String guardKey = LoginGuardService.adminKey(username);
+        loginGuard.checkAndVerifyCaptcha(guardKey, captcha);
         SysUser user = userMapper.selectOne(
                 Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
         if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new BizException("用户名或密码错误");
+            throw loginGuard.onPasswordFail(guardKey);
         }
         if (user.getStatus() == null || user.getStatus() != 1) {
             throw new BizException("账号已被禁用");
         }
+        loginGuard.clear(guardKey);
         return user;
+    }
+
+    /** 解除登录锁定并清空失败计数（管理端「解锁」按钮） */
+    public void unlock(Long id) {
+        SysUser user = requireUser(id);
+        loginGuard.clear(LoginGuardService.adminKey(user.getUsername()));
     }
 
     public SysUser requireUser(Long id) {

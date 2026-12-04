@@ -75,6 +75,14 @@ public class SysUserController {
         return R.ok();
     }
 
+    @PutMapping("/{id}/unlock")
+    @RequiresPermission("user:unlock")
+    @AuditLog(module = "用户管理", action = "解锁登录")
+    public R<Void> unlock(@PathVariable Long id) {
+        userService.unlock(id);
+        return R.ok();
+    }
+
     public record RolesReq(@NotNull List<Long> roleIds) {}
 
     @PutMapping("/{id}/roles")

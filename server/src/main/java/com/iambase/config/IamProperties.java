@@ -16,6 +16,19 @@ public class IamProperties {
     private Token token = new Token();
     private Sms sms = new Sms();
     private Wechat wechat = new Wechat();
+    private Login login = new Login();
+
+    @Data
+    public static class Login {
+        /** 连续密码错误达到该次数后锁定账号 */
+        private int maxFailAttempts = 6;
+
+        /** 锁定时长；到期自动解锁 */
+        private Duration lockDuration = Duration.ofHours(24);
+
+        /** 连续密码错误达到该次数后，登录需先通过滑块验证码；0 = 每次登录都要 */
+        private int captchaAfterFailures = 1;
+    }
 
     @Data
     public static class Token {

@@ -3,6 +3,7 @@ package com.iambase.modules.member.controller;
 import com.iambase.common.BizException;
 import com.iambase.common.ClientIps;
 import com.iambase.common.R;
+import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.member.entity.MemberAuth;
 import com.iambase.modules.member.entity.MemberUser;
 import com.iambase.modules.member.service.MemberAuthService;
@@ -26,11 +27,14 @@ public class MemberAuthController {
 
     private final MemberAuthService authService;
     private final com.iambase.modules.member.sms.SmsCodeService smsCodeService;
+    private final SlideCaptchaService captchaService;
 
     public MemberAuthController(MemberAuthService authService,
-                                com.iambase.modules.member.sms.SmsCodeService smsCodeService) {
+                                com.iambase.modules.member.sms.SmsCodeService smsCodeService,
+                                SlideCaptchaService captchaService) {
         this.authService = authService;
         this.smsCodeService = smsCodeService;
+        this.captchaService = captchaService;
     }
 
     public record RegisterReq(@NotBlank @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
@@ -46,11 +50,15 @@ public class MemberAuthController {
                 ClientIps.from(request), request.getHeader("User-Agent")));
     }
 
+    /** captcha：必填。发送短信前必须先通过滑块验证（GET /api/captcha/slide 获取） */
     public record SmsSendReq(@NotBlank @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
-                             String phone) {}
+                             String phone,
+                             SlideCaptchaService.Attempt captcha) {}
 
     @PostMapping("/sms/send")
     public R<Map<String, Object>> sendSms(@Valid @RequestBody SmsSendReq req) {
+        // 先验证滑块再发短信，防止短信轰炸
+        captchaService.verify(req.captcha());
         String code = smsCodeService.send(req.phone());
         // echo-code 开启时 code 非 null（仅本地联调）；生产恒为 null
         return R.ok(code == null ? Map.of() : Map.of("code", code));
@@ -67,13 +75,15 @@ public class MemberAuthController {
                 ClientIps.from(request), request.getHeader("User-Agent")));
     }
 
-    public record PasswordLoginReq(@NotBlank String identifier, @NotBlank String password) {}
+    /** captcha：连续密码失败达到阈值后必填（错误码 4001 提示客户端弹出滑块） */
+    public record PasswordLoginReq(@NotBlank String identifier, @NotBlank String password,
+                                   SlideCaptchaService.Attempt captcha) {}
 
     @PostMapping("/login/password")
     public R<MemberAuthService.MemberTokens> loginByPassword(@Valid @RequestBody PasswordLoginReq req,
                                                              HttpServletRequest request) {
         return R.ok(authService.loginPassword(req.identifier(), req.password(),
-                ClientIps.from(request), request.getHeader("User-Agent")));
+                ClientIps.from(request), request.getHeader("User-Agent"), req.captcha()));
     }
 
     public record WechatLoginReq(@NotBlank String code) {}
