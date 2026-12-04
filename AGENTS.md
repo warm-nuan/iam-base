@@ -53,6 +53,11 @@ cd web && npm run build
 
 ## 开发约定
 
+### 文档与提交（开源仓库规范）
+- `README.md` 为英文默认版，`README.zh-CN.md` 为中文版，两者顶部互链；改功能时**两份同步更新**
+- Git 提交信息默认**英文**，conventional commits 风格（`feat:` / `fix:` / `docs:` / `refactor:`），一行摘要 + 可选正文
+- 仓库已配置仓库级 git 身份（warm-nuan + GitHub noreply 邮箱）；不要改回全局公司身份，避免公司邮箱进入公开历史
+
 ### 后端
 - 统一响应 `R<T>`：`code=0` 成功；业务失败 `BizException`（HTTP 200 + code 4xx）；认证失败 HTTP 401/403（拦截器直写）
 - 接口鉴权：Controller 方法上 `@RequiresPermission("user:list")`；写操作同时加 `@AuditLog(module, action)`
