@@ -1,88 +1,93 @@
 # AGENTS.md
 
-面向 AI 编码代理（Claude Code / Codex / Cursor 等）的项目指南。修改本仓库前请先读完本文。
+Project guide for AI coding agents (Claude Code / Codex / Cursor / …). Read this file fully before touching the repository.
 
-## 这是什么项目
+## What this is
 
-iam-base 是一个前后端一体的**权限管理基座**，用于拉分支快速开发业务系统：
+iam-base is a full-stack **identity & access management base kit**, meant to be forked as the starting point of business systems:
 
-- **管理员域**（B 端）：用户 / 角色 / 菜单 / 权限点，标准 RBAC，前端动态菜单路由
-- **会员域**（C 端）：手机号+密码 / 短信 / 微信小程序登录，扁平身份（无角色菜单）
-- 两种使用方式：**拉分支内嵌开发**（基座代码 + 业务代码同进程）或 **独立部署**（业务系统走 HTTP API + JWT 验签）
-- 目标场景：独立项目、ERP、游戏 App / 小程序的管理后台
+- **Admin domain** (B-end): users / roles / menus / permission points — classic RBAC with dynamic menu routing on the frontend
+- **Member domain** (C-end): phone+password / SMS-code / WeChat mini-program login; flat identity (no roles or menus)
+- Two usage modes: **fork & embed** (base code + business code in one process) or **standalone deployment** (business systems call its HTTP API and verify JWTs)
+- Target scenarios: independent projects, ERP, admin consoles for games / mini-programs
 
-## 架构红线（改代码前必读，违反即事故）
+## Architecture red lines (read before coding — violating these is an incident)
 
-1. **双身份域隔离是密码学层面的**。`sys_user`（管理员）与 `member_user`（会员）完全分表，JWT 用两把独立 RSA 密钥签发（kid: `iam-admin` / `iam-member`），见 `server/.../security/Domain.java` 与 `KeyManager.java`。
-   - 永远不要把两个域合并成一张 user 表 + type 字段
-   - 永远不要让两个域共用签名密钥；agent / 外部服务只装 member 公钥时，admin token 必须验签失败
-2. **基座不写业务逻辑**。业务代码（订单、商品等）通过拉分支后新增模块实现，不要把业务字段塞进 `sys_*` / `member_*` 表。业务表请用业务前缀（如 `biz_`）。
-3. **会员域没有 RBAC**。VIP / 等级 / 分组是业务属性，放业务侧表。不要给会员加角色菜单。
-4. **密钥文件 `server/config/keys/` 绝不提交**（已在 .gitignore）。泄露 = 可伪造任意 token。
-5. `iam.sms.echo-code` 只允许在 dev profile 为 true（验证码回显）。生产配置一律 false。
-6. 内置账号 `admin/123456`（id=1）与 `super_admin` 角色（code，跳过所有权限检查）受保护：不可删除、不可禁用。
-7. 密码用 BCrypt；refresh token 库里只存 SHA-256 摘要且一次性轮换。审计切面会脱敏 `password/token/secret/code` 字段——新增敏感字段名时同步改 `AuditAspect.SENSITIVE` 正则。
+1. **The two identity domains are separated cryptographically.** `sys_user` (admins) and `member_user` (members) live in fully separate tables; JWTs are signed with two independent RSA keypairs (kid: `iam-admin` / `iam-member`). See `server/.../security/Domain.java` and `KeyManager.java`.
+   - Never merge the domains into one `user` table with a `type` column.
+   - Never share a signing key between domains. A service holding only the member public key must fail verification of admin tokens.
+2. **The base contains no business logic.** Business code (orders, goods, …) goes into new modules created after forking; never add business fields to `sys_*` / `member_*` tables. Prefix business tables (e.g. `biz_`).
+3. **The member domain has no RBAC.** VIP levels / tiers / groups are business attributes — keep them in business tables. Do not add roles or menus for members.
+4. **Never commit `server/config/keys/`** (already in .gitignore). A leaked keypair can forge arbitrary tokens.
+5. `iam.sms.echo-code` may only be true in the dev profile (echoes SMS codes in responses). Production must keep it false.
+6. Built-in `admin/123456` (id=1) and the `super_admin` role (skips all permission checks) are protected: cannot be deleted or disabled.
+7. Passwords use BCrypt; refresh tokens are stored as SHA-256 digests only and rotate on every use. The audit aspect masks fields matching `password|token|secret|code` — extend `AuditAspect.SENSITIVE` when introducing new sensitive field names.
 
-## 技术栈与版本
+## Tech stack
 
-| 层 | 选型 |
+| Layer | Choice |
 |---|---|
-| 后端 | Java 21 + Spring Boot 3.4 + MyBatis-Plus 3.5 + MySQL 8 |
-| 认证 | nimbus-jose-jwt（RS256 手写 TokenService，不用 Spring Security 过滤器链） |
-| 密码 | spring-security-crypto 的 BCryptPasswordEncoder（仅此一个 spring-security 依赖） |
-| 前端 | Vue 3.5 + TypeScript + Vite + Element Plus + Pinia + vue-router |
+| Backend | Java 21 · Spring Boot 3.4 · MyBatis-Plus 3.5 · MySQL 8 |
+| Tokens | nimbus-jose-jwt (hand-written RS256 `TokenService`; no Spring Security filter chain) |
+| Passwords | BCryptPasswordEncoder from spring-security-crypto (the only spring-security dependency) |
+| Login hardening | `LoginGuardService` (failure counting, slide CAPTCHA, temporary lockout) + `SlideCaptchaService` |
+| Frontend | Vue 3.5 · TypeScript · Vite · Element Plus · Pinia · vue-router |
 
-## 常用命令
+## Commands
 
 ```bash
-# 1. 本地 MySQL（首次自动建库）
+# 1. Local MySQL (database created automatically on first boot)
 docker compose up -d
 
-# 2. 后端（dev profile：SQL 日志 + 短信回显）
+# 2. Backend (dev profile: SQL logging + SMS code echo)
 cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
-#   健康检查 http://localhost:8081/actuator/health
+#   health check: http://localhost:8081/actuator/health
 
-# 3. 前端（端口固定 5174，代理 /api 与 /.well-known 到 8081）
+# 3. Backend tests
+cd server && mvn test
+
+# 4. Frontend (port fixed at 5174; proxies /api and /.well-known to 8081)
 cd web && npm install && npm run dev
 
-# 4. 前端构建
+# 5. Frontend build
 cd web && npm run build
 ```
 
-改完后端的验收方式（至少跑通）：admin 登录 → 带 token 调 `/api/admin/auth/menus` → 用返回 token 调 `/api/permissions/check`。
+Minimum acceptance after backend changes: admin login → call `/api/admin/auth/menus` with the token → call `/api/permissions/check` with it.
 
-## 开发约定
+## Conventions
 
-### 文档与提交（开源仓库规范）
-- `README.md` 为英文默认版，`README.zh-CN.md` 为中文版，两者顶部互链；改功能时**两份同步更新**
-- Git 提交信息默认**英文**，conventional commits 风格（`feat:` / `fix:` / `docs:` / `refactor:`），一行摘要 + 可选正文
-- 仓库已配置仓库级 git 身份（warm-nuan + GitHub noreply 邮箱）；不要改回全局公司身份，避免公司邮箱进入公开历史
+### Docs & commits (open-source repo rules)
+- This file (AGENTS.md) is **English-only** — keep it that way.
+- `README.md` is the English default, `README.zh-CN.md` the Chinese translation, cross-linked at the top. **Update both when features change.**
+- Commit messages default to **English**, conventional-commits style (`feat:` / `fix:` / `docs:` / `refactor:`): one-line summary + optional body.
+- The repo carries a repo-level git identity (warm-nuan + GitHub noreply email). Do not switch it back to the global company identity — no company emails in public history.
 
-### 后端
-- 统一响应 `R<T>`：`code=0` 成功；业务失败 `BizException`（HTTP 200 + code 4xx）；认证失败 HTTP 401/403（拦截器直写）
-- 接口鉴权：Controller 方法上 `@RequiresPermission("user:list")`；写操作同时加 `@AuditLog(module, action)`
-- 权限点命名 `模块:动作`（`user:create`、`member:unbind`）。**新增权限点 = sys_menu 加一行 type=3 的按钮记录 + 分配给角色**，代码里引用同名标识
-- 实体继承 `BaseEntity`（id 雪花 + createdAt 自动填充）；`updatedAt` 各实体自带 `FieldFill.INSERT_UPDATE`
-- 分页用 `Page.of(page, size)` + `PageResult.of()`；SQL 建表进 `schema.sql`，保持幂等（IF NOT EXISTS）
+### Backend
+- Unified response `R<T>`: `code=0` success; business failure = `BizException` (HTTP 200 + code 4xx); auth failure = HTTP 401/403 written directly by the interceptor.
+- Endpoint authorization: `@RequiresPermission("user:list")` on controller methods; add `@AuditLog(module, action)` on mutations.
+- Permission identifiers follow `module:action` (`user:create`, `member:unbind`). **Adding a permission point = insert a type-3 button row in `sys_menu` + assign it to roles**; code references the same identifier.
+- Entities extend `BaseEntity` (snowflake id + auto-filled `createdAt`); `updatedAt` uses `FieldFill.INSERT_UPDATE` per entity.
+- Pagination: `Page.of(page, size)` + `PageResult.of()`. New tables go into `schema.sql`, idempotent (`CREATE TABLE IF NOT EXISTS`).
+- Login hardening applies to **both** domains via `LoginGuardService`: after `iam.login.captcha-after-failures` (default 1) consecutive password failures a slide CAPTCHA is required (codes `4001`/`4002` in `ApiCodes`); after `max-fail-attempts` (default 6) the account locks for `lock-duration` (default 24h, code `423`), auto-unlocking on expiry. Success, admin unlock (`user:unlock` / `member:unlock`) and password reset clear the counter.
 
-### 前端
-- 页面放 `src/views/<模块>/index.vue`，与菜单表 `component` 字段一一对应（如 `system/user/index`）
-- 按钮权限用 `v-perm="'user:create'"`；接口走 `src/api/` 封装，拦截器已处理 401 自动刷新
-- 新增页面三步：写 vue 文件 → 菜单管理里加菜单（component 填相对路径）→ 分配给角色
+### Frontend
+- Pages live at `src/views/<module>/index.vue`, mapped 1:1 to the `component` column in `sys_menu` (e.g. `system/user/index`).
+- Button-level permission via `v-perm="'user:create'"`; API calls go through `src/api/` — the interceptor handles 401 auto-refresh and exposes business error codes on `error.code`.
+- Adding a page, three steps: create the vue file → add a menu row (component = relative path) → assign to a role.
 
-### 新增一个业务模块（拉分支后的标准动作）
-1. `schema.sql` 加 `biz_*` 表；后端在 `modules/` 下建 `biz` 模块（entity/mapper/service/controller）
-2. C 端接口挂 `/api/member/...`（会员 token 自动可调），管理端接口挂 `/api/admin/...` + `@RequiresPermission`
-3. 菜单表加菜单与按钮权限点，前端加页面，角色分配
-4. AI 服务（可选）：另起 Python 服务，从 `/.well-known/jwks.json` 取 member 公钥本地验签，或调 `/api/permissions/check`
+### Adding a business module (the standard move after forking)
+1. Add `biz_*` tables to `schema.sql`; create a `modules/biz` module (entity / mapper / service / controller).
+2. Member-facing endpoints mount under `/api/member/**` (member tokens just work); admin endpoints under `/api/admin/**` with `@RequiresPermission`.
+3. Add menu + button permission rows; add the frontend page; assign to roles.
+4. AI services (optional): run a separate Python service, verify member tokens with the JWKS public key, or call `/api/permissions/check`.
 
-## 已知边界（贡献 / 二开时注意）
+## Known boundaries (for contributors / forkers)
 
-- 验证码与「60 秒重发」限制在内存（单实例语义）；多实例部署需换 Redis 实现 `SmsCodeService`
-- 登录无失败次数限制与图形验证码；公网生产建议在网关或应用层补
-- `SysMenuService.buildTree` 是 O(n²) 的父节点查找，菜单量 <500 无感知；更多则改为一次 groupBy
-- 本地默认数据库口令仅用于开发环境，生产一律用 `IAM_DB_*` 环境变量覆盖并改用强口令
+- SMS codes, the 60-second resend limit and slide-CAPTCHA challenges are all in-memory (single-instance semantics). For multi-instance deployments swap in Redis implementations of `SmsCodeService` / `SlideCaptchaService` behind the same interfaces.
+- `SysMenuService.buildTree` does an O(n²) parent lookup — imperceptible below ~500 menus; switch to a single groupBy beyond that.
+- Local default database credentials are for development only. Production must override via `IAM_DB_*` environment variables and use strong secrets.
 
-## 数据库连接（本地默认）
+## Database (local defaults)
 
-`jdbc:mysql://localhost:3306/iam_base`。生产用 `IAM_DB_*` 环境变量覆盖。
+`jdbc:mysql://localhost:3306/iam_base`. Override with `IAM_DB_*` environment variables in production.
