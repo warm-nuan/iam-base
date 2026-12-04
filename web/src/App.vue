@@ -3,12 +3,5 @@
 </template>
 
 <script setup lang="ts">
+/* 全局样式见 src/styles/theme.css（含 Element Plus 暗色定制） */
 </script>
-
-<style>
-html, body, #app {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-}
-</style>

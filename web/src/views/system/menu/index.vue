@@ -1,42 +1,49 @@
 <template>
-  <el-card>
-    <div class="toolbar">
-      <el-button v-perm="'menu:create'" type="primary" @click="openCreate(0)">新增根节点</el-button>
-      <el-button @click="load">刷新</el-button>
-    </div>
+  <div class="page">
+    <section class="panel">
+      <div class="panel-toolbar">
+        <el-button v-perm="'menu:create'" type="primary" :icon="Plus" @click="openCreate(0)">
+          新增根节点
+        </el-button>
+        <el-button :icon="Refresh" @click="load">刷新</el-button>
+        <span class="spacer" />
+        <span class="toolbar-hint">页面组件路径对应 web/src/views/ 下的文件</span>
+      </div>
 
-    <el-table :data="tree" v-loading="loading" row-key="id" stripe default-expand-all>
-      <el-table-column prop="name" label="名称" width="200" />
-      <el-table-column label="类型" width="90">
-        <template #default="{ row }">
-          <el-tag :type="['info', 'primary', 'warning'][row.menuType - 1] || 'info'">
-            {{ { 1: '目录', 2: '菜单', 3: '按钮' }[row.menuType] || row.menuType }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="path" label="路由地址" min-width="140" />
-      <el-table-column prop="component" label="组件路径" min-width="160" />
-      <el-table-column prop="perms" label="权限标识" min-width="130">
-        <template #default="{ row }">
-          <el-tag v-if="row.perms" size="small">{{ row.perms }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="sort" label="排序" width="70" />
-      <el-table-column label="可见" width="70">
-        <template #default="{ row }">
-          {{ row.visible === 1 ? '是' : '否' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="{ row }">
-          <el-button v-if="row.menuType !== 3" v-perm="'menu:create'" link type="primary" @click="openCreate(row.id)">
-            加子项
-          </el-button>
-          <el-button v-perm="'menu:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-perm="'menu:delete'" link type="danger" @click="remove(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table :data="tree" v-loading="loading" row-key="id" default-expand-all class="iam-table">
+        <el-table-column prop="name" label="名称" width="200" />
+        <el-table-column label="类型" width="90">
+          <template #default="{ row }">
+            <el-tag :type="['info', 'primary', 'warning'][row.menuType - 1] || 'info'">
+              {{ { 1: '目录', 2: '菜单', 3: '按钮' }[row.menuType] || row.menuType }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="path" label="路由地址" min-width="140" class-name="mono" />
+        <el-table-column prop="component" label="组件路径" min-width="160" class-name="mono" />
+        <el-table-column prop="perms" label="权限标识" min-width="130">
+          <template #default="{ row }">
+            <el-tag v-if="row.perms" size="small" class="mono">{{ row.perms }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sort" label="排序" width="70" />
+        <el-table-column label="可见" width="70">
+          <template #default="{ row }">
+            <el-icon v-if="row.visible === 1" color="#34d399"><CircleCheckFilled /></el-icon>
+            <el-icon v-else color="#5d6b84"><Hide /></el-icon>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="240" fixed="right">
+          <template #default="{ row }">
+            <el-button v-if="row.menuType !== 3" v-perm="'menu:create'" link type="primary" @click="openCreate(row.id)">
+              加子项
+            </el-button>
+            <el-button v-perm="'menu:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-perm="'menu:delete'" link type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </section>
 
     <el-dialog v-model="dialog.visible" :title="dialog.form.id ? '编辑菜单' : '新增菜单'" width="560px">
       <el-form :model="dialog.form" label-width="90px">
@@ -85,12 +92,13 @@
         <el-button type="primary" @click="save">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Refresh } from '@element-plus/icons-vue'
 import { menuApi } from '@/api/system'
 
 const loading = ref(false)
@@ -162,9 +170,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+.toolbar-hint {
+  font-size: 12px;
+  color: var(--iam-text-3);
 }
 </style>
