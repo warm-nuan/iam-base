@@ -64,6 +64,11 @@ router.beforeEach(async (to) => {
       return '/login'
     }
   }
+  // 根路径不渲染内容：重定向到该角色的第一个可用菜单
+  if (to.path === '/') {
+    const first = flattenMenus(store.menus)[0]?.path || '/dashboard'
+    return { path: first, replace: true }
+  }
   return true
 })
 

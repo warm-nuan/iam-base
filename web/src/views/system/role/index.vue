@@ -1,49 +1,56 @@
 <template>
-  <el-card>
-    <div class="toolbar">
-      <el-input
-        v-model="query.keyword"
-        placeholder="角色名称 / 编码"
-        clearable
-        style="width: 200px"
-        @keyup.enter="load"
-      />
-      <el-button type="primary" @click="load">查询</el-button>
-      <el-button v-perm="'role:create'" type="primary" plain @click="openCreate">新增角色</el-button>
-    </div>
+  <div class="page">
+    <section class="panel">
+      <div class="panel-toolbar">
+        <el-input
+          v-model="query.keyword"
+          placeholder="角色名称 / 编码"
+          clearable
+          style="width: 220px"
+          :prefix-icon="Search"
+          @keyup.enter="load"
+        />
+        <span class="spacer" />
+        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button v-perm="'role:create'" type="primary" :icon="Plus" @click="openCreate">
+          新增角色
+        </el-button>
+      </div>
 
-    <el-table :data="rows" v-loading="loading" stripe>
-      <el-table-column prop="code" label="编码" width="160" />
-      <el-table-column prop="name" label="名称" width="160" />
-      <el-table-column prop="sort" label="排序" width="80" />
-      <el-table-column label="状态" width="80">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'">
-            {{ row.status === 1 ? '启用' : '禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" />
-      <el-table-column prop="createdAt" label="创建时间" width="170" />
-      <el-table-column label="操作" width="200" fixed="right">
-        <template #default="{ row }">
-          <el-button v-perm="'role:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-perm="'role:assign'" link type="primary" @click="openAssign(row)">分配权限</el-button>
-          <el-button v-perm="'role:delete'" link type="danger" @click="remove(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table :data="rows" v-loading="loading" class="iam-table">
+        <el-table-column prop="code" label="编码" width="160" class-name="mono" />
+        <el-table-column prop="name" label="名称" min-width="130" />
+        <el-table-column prop="sort" label="排序" width="80" />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
+              {{ row.status === 1 ? '启用' : '禁用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="remark" label="备注" min-width="150" />
+        <el-table-column prop="createdAt" label="创建时间" width="170" class-name="mono" />
+        <el-table-column label="操作" width="200" fixed="right">
+          <template #default="{ row }">
+            <el-button v-perm="'role:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-perm="'role:assign'" link type="primary" @click="openAssign(row)">分配权限</el-button>
+            <el-button v-perm="'role:delete'" link type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <el-pagination
-      class="pager"
-      layout="total, prev, pager, next"
-      :total="total"
-      v-model:current-page="query.page"
-      v-model:page-size="query.size"
-      @change="load"
-    />
+      <div class="panel-foot">
+        <el-pagination
+          layout="total, prev, pager, next"
+          :total="total"
+          v-model:current-page="query.page"
+          v-model:page-size="query.size"
+          @change="load"
+        />
+      </div>
+    </section>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增角色' : '编辑角色'" width="480px">
+    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增角色' : '编辑角色'" width="500px">
       <el-form :model="dialog.form" label-width="80px">
         <el-form-item label="编码" required>
           <el-input v-model="dialog.form.code" :disabled="!dialog.isCreate" placeholder="如 ops" />
@@ -61,7 +68,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assign.visible" title="分配权限（菜单 + 按钮权限点）" width="520px">
+    <el-dialog v-model="assign.visible" title="分配权限（菜单 + 按钮权限点）" width="540px">
       <el-tree
         ref="treeRef"
         :data="menuTree"
@@ -75,12 +82,13 @@
         <el-button type="primary" @click="saveAssign">保存</el-button>
       </template>
     </el-dialog>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Search } from '@element-plus/icons-vue'
 import { roleApi, menuApi } from '@/api/system'
 
 const loading = ref(false)
@@ -176,15 +184,3 @@ onMounted(() => {
   loadMenus()
 })
 </script>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-</style>
