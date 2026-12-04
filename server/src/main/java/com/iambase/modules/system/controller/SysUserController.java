@@ -1,0 +1,101 @@
+package com.iambase.modules.system.controller;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.iambase.common.PageResult;
+import com.iambase.common.R;
+import com.iambase.modules.audit.AuditLog;
+import com.iambase.modules.system.entity.SysUser;
+import com.iambase.modules.system.service.SysUserService;
+import com.iambase.security.AuthContext;
+import com.iambase.security.RequiresPermission;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/users")
+public class SysUserController {
+
+    private final SysUserService userService;
+
+    public SysUserController(SysUserService userService) {
+        this.userService = userService;
+    }
+
+    @GetMapping
+    @RequiresPermission("user:list")
+    public R<PageResult<SysUser>> page(@RequestParam(defaultValue = "1") long page,
+                                       @RequestParam(defaultValue = "10") long size,
+                                       @RequestParam(required = false) String keyword,
+                                       @RequestParam(required = false) Integer status) {
+        Page<SysUser> result = userService.page(page, size, keyword, status);
+        return R.ok(PageResult.of(result));
+    }
+
+    public record CreateReq(@NotBlank @Pattern(regexp = "^[a-zA-Z0-9_]{3,32}$", message = "3-32位字母数字下划线")
+                            String username,
+                            @NotBlank @Size(min = 6, max = 32, message = "密码长度6-32位")
+                            String password,
+                            String nickname, String email, String phone,
+                            List<Long> roleIds) {}
+
+    @PostMapping
+    @RequiresPermission("user:create")
+    @AuditLog(module = "用户管理", action = "创建用户")
+    public R<Void> create(@Valid @RequestBody CreateReq req) {
+        userService.create(req.username(), req.password(), req.nickname(),
+                req.email(), req.phone(), req.roleIds());
+        return R.ok();
+    }
+
+    public record UpdateReq(@NotNull Long id, String nickname, String email,
+                            String phone, Integer status) {}
+
+    @PutMapping
+    @RequiresPermission("user:update")
+    @AuditLog(module = "用户管理", action = "更新用户")
+    public R<Void> update(@Valid @RequestBody UpdateReq req) {
+        userService.update(req.id(), req.nickname(), req.email(), req.phone(), req.status());
+        return R.ok();
+    }
+
+    public record PasswordReq(@NotBlank @Size(min = 6, max = 32, message = "密码长度6-32位")
+                              String password) {}
+
+    @PutMapping("/{id}/password")
+    @RequiresPermission("user:resetpwd")
+    @AuditLog(module = "用户管理", action = "重置密码")
+    public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody PasswordReq req) {
+        userService.resetPassword(id, req.password());
+        return R.ok();
+    }
+
+    public record RolesReq(@NotNull List<Long> roleIds) {}
+
+    @PutMapping("/{id}/roles")
+    @RequiresPermission("user:update")
+    @AuditLog(module = "用户管理", action = "分配角色")
+    public R<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody RolesReq req) {
+        userService.assignRoles(id, req.roleIds());
+        return R.ok();
+    }
+
+    @GetMapping("/{id}/roles")
+    @RequiresPermission("user:list")
+    public R<List<Long>> roleIds(@PathVariable Long id) {
+        return R.ok(userService.roleIdsOf(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @RequiresPermission("user:delete")
+    @AuditLog(module = "用户管理", action = "删除用户")
+    public R<Void> delete(@PathVariable Long id) {
+        userService.delete(id, AuthContext.get().userId());
+        return R.ok();
+    }
+}

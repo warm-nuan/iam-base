@@ -1,0 +1,54 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: iam-base-server
+  datasource:
+    url: jdbc:mysql://${IAM_DB_HOST:localhost}:${IAM_DB_PORT:3306}/${IAM_DB_NAME:iam_base}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    username: ${IAM_DB_USER:iam}
+    password: ${IAM_DB_PASSWORD:iam123456}
+    hikari:
+      maximum-pool-size: 10
+      pool-name: iam-hikari
+  sql:
+    init:
+      # schema.sql 全部为 CREATE TABLE IF NOT EXISTS，幂等可重复执行
+      mode: always
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# ─────────────────────────────────────────────────────────────
+# iam-base 配置说明
+#   token.*    各域 access/refresh token 有效期
+#   sms.echo-code  true 时短信验证码直接回显在发送接口响应里（仅供本地联调，生产必须 false）
+#   wechat.*   微信小程序登录；appid/secret 留空表示未启用
+# ─────────────────────────────────────────────────────────────
+iam:
+  keys-dir: config/keys
+  token:
+    admin-access-ttl: 2h
+    admin-refresh-ttl: 7d
+    member-access-ttl: 12h
+    member-refresh-ttl: 30d
+  sms:
+    echo-code: false
+  wechat:
+    appid: ""
+    secret: ""
+    auto-register: true

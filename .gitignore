@@ -1,0 +1,18 @@
+# OS / editor noise
+.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# Build outputs
+node_modules/
+dist/
+target/
+
+# Logs & local env
+*.log
+.env
+
+# Runtime-generated JWT signing keys — a leaked keypair can forge arbitrary
+# tokens; never commit this directory
+server/config/keys/
