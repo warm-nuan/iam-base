@@ -1,8 +1,8 @@
-# iam-base
+# IAM-Base
 
 **English** | [简体中文](README.zh-CN.md)
 
-An identity & access management base kit with frontend and backend — one codebase, two ways to use it: **fork it as the starting point of your business system**, or **deploy it standalone** and let your services depend on its API.
+An IAM (identity & access management) base kit with frontend and backend — one codebase, two ways to use it: **fork it as the starting point of your business system**, or **deploy it standalone** and let your services depend on its API.
 
 Designed for admin consoles of all kinds: enterprise back offices, ERP, game / mini-program backends.
 
@@ -53,10 +53,10 @@ Under the `dev` profile the SMS code is echoed in the response of `/api/member/a
 | Backend | Java 21 · Spring Boot 3.4 · MyBatis-Plus · MySQL 8 · nimbus-jose-jwt |
 | Frontend | Vue 3 · TypeScript · Vite · Element Plus · Pinia |
 
-## Building on iam-base
+## Building on IAM-Base
 
 - **Fork & embed** — business code goes into `modules/biz` with `biz_`-prefixed tables; member-facing APIs mount under `/api/member/**`, admin APIs under `/api/admin/**` with `@RequiresPermission`
-- **Standalone** — keep iam-base running on its own; services in any language verify JWTs against the JWKS endpoint or call `/api/permissions/check`
+- **Standalone** — keep IAM-Base running on its own; services in any language verify JWTs against the JWKS endpoint or call `/api/permissions/check`
 - **AI / agent features** — run a separate Python service and verify member tokens with the published public key; the base never constrains your business language
 
 Full conventions (architecture rules, module layout, step-by-step guide for adding a business module) are in [AGENTS.md](AGENTS.md).
