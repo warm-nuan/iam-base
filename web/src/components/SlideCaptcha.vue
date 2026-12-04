@@ -11,18 +11,18 @@
     </div>
 
     <template v-else>
-      <!-- 验证画布：与后端渲染尺寸一致（310×155，拼块 69） -->
+      <!-- 验证画布：与后端渲染尺寸一致（310×155，拼块 50） -->
       <div class="sc-stage">
         <img class="sc-bg" :src="challenge?.background" alt="" draggable="false" />
         <img
           class="sc-piece"
-          :class="{ dragging: state === 'dragging' }"
+          :class="{ active: state === 'dragging' }"
           :src="challenge?.slider"
           :style="{ left: `${dragX}px`, top: `${challenge?.sliderY ?? 0}px` }"
           alt=""
           draggable="false"
         />
-        <span class="sc-mark mono">SECURITY · SLIDE</span>
+        <span v-if="state === 'done'" class="sc-ok mono">验证完成</span>
       </div>
       <!-- 拖动轨道 -->
       <div
@@ -49,10 +49,10 @@
 import { onMounted, ref } from 'vue'
 import { captchaApi, type SlideCaptchaPayload } from '@/api/system'
 
-/** 与后端 SlideCaptchaImages 常量保持一致 */
+/** 与后端 SlideCaptchaImages 常量保持一致（PIECE_BOX = 40 + 2×5） */
 const CANVAS_W = 310
-const PIECE = 69
-const MAX_X = CANVAS_W - PIECE
+const PIECE_BOX = 50
+const MAX_X = CANVAS_W - PIECE_BOX
 
 interface Challenge {
   captchaId: string
@@ -76,7 +76,7 @@ const state = ref<'idle' | 'dragging' | 'done'>('idle')
 const trackRef = ref<HTMLElement>()
 
 let startX = 0
-let startAt = 0
+let downAt = 0
 
 onMounted(load)
 
@@ -95,15 +95,15 @@ async function load() {
   }
 }
 
-/** 供父组件在验证码过期/失效时重新拉题 */
+/** 供父组件在验证过期/失效时重新拉题（别名 refresh） */
 defineExpose({ load, refresh: load })
 
 function onDown(e: PointerEvent) {
-  if (!challenge.value || loading.value) return
+  if (!challenge.value || loading.value || state.value === 'done') return
   trackRef.value?.setPointerCapture(e.pointerId)
   state.value = 'dragging'
   startX = e.clientX - dragX.value
-  startAt = Date.now()
+  downAt = Date.now()
 }
 
 function onMove(e: PointerEvent) {
@@ -115,6 +115,7 @@ function onUp() {
   if (state.value !== 'dragging') return
   // 位移太小视为误触，回到初始态
   if (dragX.value < 8) {
+    dragX.value = 0
     state.value = 'idle'
     return
   }
@@ -123,7 +124,7 @@ function onUp() {
     const payload: SlideCaptchaPayload = {
       captchaId: challenge.value.captchaId,
       offset: dragX.value,
-      costMillis: Date.now() - startAt,
+      costMillis: Date.now() - downAt,
     }
     emit('done', payload)
     emit('verified', payload)
@@ -144,19 +145,19 @@ function onUp() {
   justify-content: center;
   gap: 8px;
   height: 88px;
-  border: 1px dashed var(--iam-border-strong);
-  border-radius: 10px;
-  color: var(--iam-text-3);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.45);
   font-size: 12.5px;
 }
 
 .sc-state :deep(.is-loading) {
   font-size: 16px;
-  color: var(--iam-primary);
+  color: #fdba74;
 }
 
 .sc-error {
-  color: var(--iam-danger);
+  color: #fb8fa0;
 }
 
 /* 画布 */
@@ -165,10 +166,10 @@ function onUp() {
   width: 310px;
   height: 155px;
   margin: 0 auto;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--iam-border-strong);
-  background: #0a1120;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: #0e1024;
 }
 
 .sc-bg {
@@ -180,8 +181,8 @@ function onUp() {
 
 .sc-piece {
   position: absolute;
-  width: 69px;
-  height: 69px;
+  width: 50px;
+  height: 50px;
   left: 0;
   top: 0;
   user-select: none;
@@ -189,29 +190,32 @@ function onUp() {
   will-change: left;
 }
 
-.sc-piece.dragging {
-  filter: drop-shadow(0 0 10px rgba(79, 124, 255, 0.65));
+.sc-piece.active {
+  filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.75));
 }
 
-.sc-mark {
+.sc-ok {
   position: absolute;
-  top: 8px;
-  left: 10px;
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  color: rgba(232, 238, 251, 0.38);
-  pointer-events: none;
+  right: 8px;
+  bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #5ce0ae;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
 }
 
 /* 轨道 */
 .sc-track {
   position: relative;
   width: 310px;
-  height: 42px;
+  height: 40px;
   margin: 0 auto;
-  border-radius: 10px;
-  background: rgba(7, 11, 21, 0.6);
-  border: 1px solid var(--iam-border);
+  border-radius: 12px;
+  background: rgba(14, 16, 36, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -220,7 +224,7 @@ function onUp() {
 
 .sc-track.dragging {
   cursor: grabbing;
-  border-color: rgba(79, 124, 255, 0.5);
+  border-color: rgba(249, 115, 22, 0.55);
 }
 
 .sc-track.done {
@@ -233,33 +237,33 @@ function onUp() {
   top: 0;
   bottom: 0;
   left: 0;
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(79, 124, 255, 0.2), rgba(34, 211, 238, 0.3));
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.22), rgba(249, 115, 22, 0.32));
 }
 
 .sc-track.done .sc-fill {
-  background: rgba(52, 211, 153, 0.15);
+  background: rgba(52, 211, 153, 0.16);
 }
 
 .sc-knob {
   position: absolute;
   top: 2px;
   left: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 16px;
-  background: linear-gradient(135deg, #4f7cff, #2f9dff);
-  box-shadow: 0 2px 12px rgba(79, 124, 255, 0.55);
+  font-size: 15px;
+  background: linear-gradient(135deg, #f97316, #fb923c);
+  box-shadow: 0 2px 14px rgba(249, 115, 22, 0.55);
   will-change: left;
 }
 
 .sc-track.done .sc-knob {
-  background: linear-gradient(135deg, #34d399, #22d3ee);
+  background: linear-gradient(135deg, #34d399, #2dd4bf);
   box-shadow: 0 2px 12px rgba(52, 211, 153, 0.5);
 }
 
@@ -271,7 +275,7 @@ function onUp() {
   justify-content: center;
   font-size: 12.5px;
   letter-spacing: 0.06em;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.5);
   pointer-events: none;
 }
 </style>

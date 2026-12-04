@@ -16,8 +16,8 @@
         y2="32"
         gradientUnits="userSpaceOnUse"
       >
-        <stop stop-color="#4F7CFF" />
-        <stop offset="1" stop-color="#22D3EE" />
+        <stop stop-color="#F97316" />
+        <stop offset="1" stop-color="#A855F7" />
       </linearGradient>
     </defs>
     <!-- 外六边形：访问控制的边界 -->
@@ -45,6 +45,6 @@ const gid =
 
 <style scoped>
 .brand-mark {
-  filter: drop-shadow(0 0 10px rgba(79, 124, 255, 0.45));
+  filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.45));
 }
 </style>

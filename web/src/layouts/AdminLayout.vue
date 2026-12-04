@@ -1,12 +1,12 @@
 <template>
-  <el-container class="layout">
+  <el-container class="layout dusk-scene-deep">
     <!-- 侧边栏 -->
     <el-aside :width="collapsed ? '64px' : '236px'" class="iam-sidebar">
       <div class="brand" @click="router.push('/dashboard')">
         <BrandMark :size="26" />
         <transition name="el-fade-in">
           <span v-if="!collapsed" class="brand-text">
-            <span class="brand-name">iam-base</span>
+            <span class="brand-name">IAM</span>
             <span class="brand-sub mono">IAM CONSOLE</span>
           </span>
         </transition>
@@ -23,8 +23,6 @@
           <MenuTree :menus="store.menus" />
         </el-menu>
       </el-scrollbar>
-
-      <div v-if="!collapsed" class="side-foot mono">RS256 · DUAL-DOMAIN</div>
     </el-aside>
 
     <el-container class="body-col">
@@ -75,7 +73,7 @@
         </div>
       </el-header>
 
-      <!-- 主区域 -->
+      <!-- 主区域：场景由外壳 .layout 提供 -->
       <el-main class="iam-main">
         <router-view v-slot="{ Component }">
           <transition name="page-fade" mode="out-in">
@@ -179,14 +177,15 @@ onUnmounted(() => {
   height: 100%;
 }
 
-/* ---------- 侧边栏 ---------- */
+/* ---------- 侧边栏：毛玻璃 ---------- */
 .iam-sidebar {
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(360px 200px at 0% 0%, rgba(79, 124, 255, 0.08), transparent 62%),
-    linear-gradient(180deg, #0b1322, #090f1c);
-  border-right: 1px solid var(--iam-border);
+  background: rgba(16, 18, 40, 0.42);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  /* 用内阴影画右边线，不占布局宽度：折叠态 logo 与菜单图标才能同轴对齐 */
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14);
   transition: width 0.25s ease;
   overflow: hidden;
 }
@@ -200,7 +199,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 0 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--iam-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .brand-text {
@@ -215,13 +214,13 @@ onUnmounted(() => {
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: var(--iam-text-1);
+  color: #fff;
 }
 
 .brand-sub {
   font-size: 8.5px;
   letter-spacing: 0.3em;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.42);
   margin-top: 3px;
 }
 
@@ -229,17 +228,7 @@ onUnmounted(() => {
   flex: 1;
 }
 
-.side-foot {
-  flex: none;
-  padding: 12px 0 14px;
-  text-align: center;
-  font-size: 9px;
-  letter-spacing: 0.24em;
-  color: var(--iam-text-3);
-  border-top: 1px solid var(--iam-border);
-}
-
-/* ---------- 顶栏 ---------- */
+/* ---------- 顶栏：毛玻璃 ---------- */
 .iam-topbar {
   position: relative;
   z-index: 6;
@@ -248,9 +237,10 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0 20px 0 12px;
-  background: rgba(10, 16, 31, 0.72);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--iam-border);
+  background: rgba(16, 18, 40, 0.38);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .topbar-left,
@@ -265,10 +255,10 @@ onUnmounted(() => {
   width: 34px;
   height: 34px;
   flex: none;
-  border-radius: 9px;
-  border: 1px solid var(--iam-border);
-  background: rgba(148, 163, 184, 0.05);
-  color: var(--iam-text-2);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -278,9 +268,8 @@ onUnmounted(() => {
 
 .ghost-btn:hover {
   color: #fff;
-  border-color: rgba(79, 124, 255, 0.5);
-  background: rgba(79, 124, 255, 0.1);
-  box-shadow: 0 0 14px rgba(79, 124, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .crumbs {
@@ -293,7 +282,7 @@ onUnmounted(() => {
 }
 
 .crumb {
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.55);
   transition: color 0.2s;
 }
 
@@ -302,24 +291,23 @@ onUnmounted(() => {
 }
 
 .crumb.last {
-  color: var(--iam-text-1);
+  color: #fff;
   font-weight: 600;
 }
 
 .crumb-sep {
-  color: var(--iam-text-3);
-  opacity: 0.5;
+  color: rgba(255, 255, 255, 0.35);
   font-size: 12px;
 }
 
 .clock {
   font-size: 13px;
-  color: var(--iam-text-2);
+  color: rgba(255, 255, 255, 0.8);
   letter-spacing: 0.08em;
   padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--iam-border);
-  background: rgba(7, 11, 21, 0.45);
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* ---------- 用户区 ---------- */
@@ -329,15 +317,15 @@ onUnmounted(() => {
   gap: 10px;
   padding: 5px 10px 5px 5px;
   border-radius: 999px;
-  border: 1px solid var(--iam-border);
-  background: rgba(148, 163, 184, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .user-chip:hover {
-  border-color: rgba(79, 124, 255, 0.45);
-  background: rgba(79, 124, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .avatar {
@@ -351,8 +339,8 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, #4f7cff, #22d3ee);
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.22);
+  background: linear-gradient(135deg, #f97316, #a855f7);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
 
 .avatar.lg {
@@ -371,25 +359,25 @@ onUnmounted(() => {
 .user-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--iam-text-1);
+  color: #fff;
 }
 
 .user-sub {
   font-size: 10px;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.45);
   margin-top: 1px;
 }
 
 .caret {
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.5);
   transition: transform 0.2s;
 }
 
 .user-chip:hover .caret {
-  color: var(--iam-text-2);
+  color: #fff;
 }
 
-/* ---------- 主区域 ---------- */
+/* ---------- 主区域：黄昏场景（比登录页压得更深，保证可读性） ---------- */
 .body-col {
   min-width: 0;
 }
@@ -398,10 +386,7 @@ onUnmounted(() => {
   position: relative;
   padding: 22px;
   overflow-y: auto;
-  background:
-    radial-gradient(1100px 460px at 82% -8%, rgba(34, 211, 238, 0.055), transparent 62%),
-    radial-gradient(900px 420px at 8% -10%, rgba(79, 124, 255, 0.065), transparent 62%),
-    var(--iam-canvas);
+  /* class 定义见 theme.css */
 }
 
 /* ---------- 响应式 ---------- */

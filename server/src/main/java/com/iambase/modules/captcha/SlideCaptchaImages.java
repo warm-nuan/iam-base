@@ -6,7 +6,6 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
@@ -17,47 +16,68 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
- * 滑块拼图验证码图片渲染（纯 AWT 生成，无需素材文件）。
- * 画布 310x155；拼图块 55px + 7px 凸起边距，滑块图实际 69x69。
- * 服务端只保留 targetX 作为答案，前端仅拿到背景图（带缺口）、滑块图与 y 坐标。
+ * 滑块拼图图片渲染：背景切两个缺口——一个是拼块的真实形状，另一个是镜像形状的干扰项。
+ * 拼块只发给真实缺口的那块；人眼按形状一眼可辨，机器做轮廓检测则有两个候选、易混淆。
+ * 服务端只保留真实缺口的 targetX 作为答案。
  */
 final class SlideCaptchaImages {
 
     static final int WIDTH = 310;
     static final int HEIGHT = 155;
-    static final int PIECE = 55;
-    static final int BUMP = 7;
+    static final int PIECE = 40;
+    static final int BUMP = 5;
     static final int PIECE_BOX = PIECE + BUMP * 2;
 
-    /** 缺口位置范围：左侧留出拖动行程，四周留边 */
     private static final int TX_MIN = 50;
     private static final int TX_MAX = WIDTH - PIECE_BOX - 20;
     private static final int TY_MIN = 6;
     private static final int TY_MAX = HEIGHT - PIECE_BOX - 6;
+    /** 真缺口与干扰缺口 x 距离下限：两个候选都要真正「二选一」 */
+    static final int MIN_TX_GAP = 70;
+
+    record Images(int targetX, int targetY, int decoyX, int decoyY,
+                  String background, String slider) {}
 
     private SlideCaptchaImages() {}
 
-    record Images(int targetX, int targetY, String background, String slider) {}
-
     static Images render(SecureRandom rnd) {
-        int tx = TX_MIN + rnd.nextInt(TX_MAX - TX_MIN + 1);
-        int ty = TY_MIN + rnd.nextInt(TY_MAX - TY_MIN + 1);
-        Shape shape = pieceShape();
+        int tx1 = TX_MIN + rnd.nextInt(TX_MAX - TX_MIN + 1);
+        int tx2 = tx1;
+        for (int i = 0; Math.abs(tx2 - tx1) < MIN_TX_GAP && i < 64; i++) {
+            tx2 = TX_MIN + rnd.nextInt(TX_MAX - TX_MIN + 1);
+        }
+        int ty1 = TY_MIN + rnd.nextInt(TY_MAX - TY_MIN + 1);
+        int ty2 = TY_MIN + rnd.nextInt(TY_MAX - TY_MIN + 1);
+
+        java.awt.Shape real = pieceShape();
+        java.awt.Shape decoy = decoyShape();
         BufferedImage texture = texture(rnd);
 
-        // 背景：纹理 + 缺口（半透明深色内凹 + 高亮描边）
+        // 背景：纹理 + 真缺口（拼块形状）+ 干扰缺口（镜像形状）
         BufferedImage bg = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = bg.createGraphics();
         g.drawImage(texture, 0, 0, null);
+        cutNotch(g, real, tx1, ty1);
+        cutNotch(g, decoy, tx2, ty2);
+        g.dispose();
+
+        // 拼块：只按真实缺口位置取样
+        BufferedImage slider = sample(texture, real, tx1, ty1);
+
+        return new Images(tx1, ty1, tx2, ty2, toDataUri(bg), toDataUri(slider));
+    }
+
+    private static void cutNotch(Graphics2D g, java.awt.Shape shape, int tx, int ty) {
         g.translate(tx, ty);
         g.setColor(new Color(0, 0, 0, 140));
         g.fill(shape);
         g.setColor(new Color(255, 255, 255, 190));
         g.setStroke(new BasicStroke(2f));
         g.draw(shape);
-        g.dispose();
+        g.translate(-tx, -ty);
+    }
 
-        // 滑块：从原始纹理取样，按拼图形状做 alpha 蒙版 + 描边
+    private static BufferedImage sample(BufferedImage texture, java.awt.Shape shape, int tx, int ty) {
         BufferedImage slider = new BufferedImage(PIECE_BOX, PIECE_BOX, BufferedImage.TYPE_INT_ARGB);
         Graphics2D s = slider.createGraphics();
         s.drawImage(texture.getSubimage(tx, ty, PIECE_BOX, PIECE_BOX), 0, 0, null);
@@ -69,12 +89,11 @@ final class SlideCaptchaImages {
         s.setStroke(new BasicStroke(2f));
         s.draw(shape);
         s.dispose();
-
-        return new Images(tx, ty, toDataUri(bg), toDataUri(slider));
+        return slider;
     }
 
-    /** 拼图块形状：圆角方块 + 顶部/右侧两个半圆凸起，整体落在 PIECE_BOX 内 */
-    private static Shape pieceShape() {
+    /** 真实拼块形状：圆角方块 + 顶部/右侧两个半圆凸起 */
+    private static java.awt.Shape pieceShape() {
         double d = BUMP * 2.0;
         Area shape = new Area(new RoundRectangle2D.Double(BUMP, BUMP, PIECE, PIECE, 12, 12));
         shape.add(new Area(new Ellipse2D.Double(PIECE / 2.0, 0, d, d)));
@@ -82,7 +101,15 @@ final class SlideCaptchaImages {
         return shape;
     }
 
-    /** 随机渐变 + 色块/线条纹理 */
+    /** 干扰缺口形状：真实形状的 180° 镜像（凸起在底部/左侧），尺寸轮廓相近但形状不符 */
+    private static java.awt.Shape decoyShape() {
+        double d = BUMP * 2.0;
+        Area shape = new Area(new RoundRectangle2D.Double(BUMP, BUMP, PIECE, PIECE, 12, 12));
+        shape.add(new Area(new Ellipse2D.Double(PIECE / 2.0, PIECE, d, d)));
+        shape.add(new Area(new Ellipse2D.Double(0, PIECE / 2.0, d, d)));
+        return shape;
+    }
+
     private static BufferedImage texture(SecureRandom rnd) {
         BufferedImage img = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();

@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 滑块拼图验证码：签发（图片 + 隐含答案）/ 校验（一次性消费）。
+ * 背景有一个真实缺口与一个形状不符的干扰缺口；只有拼块形状匹配的真实缺口是答案。
  * 状态存内存（2 分钟有效），单实例语义；多实例部署时换 Redis 实现同一接口。
  */
 @Service
@@ -21,7 +22,7 @@ public class SlideCaptchaService {
     /** 前端提交的验证结果：offset 为滑块拖动终点（画布 x 坐标，px） */
     public record Attempt(String captchaId, Integer offset, Long costMillis) {}
 
-    /** 下发的验证图：background/slider 为 data URI，sliderY 为滑块 y 坐标 */
+    /** 下发的验证图：background 带真/假两个缺口，slider 为真实缺口的拼块 */
     public record Challenge(String captchaId, String background, String slider, int sliderY) {}
 
     private static final long TTL_MS = 2 * 60 * 1000L;
@@ -52,7 +53,8 @@ public class SlideCaptchaService {
 
     /** 校验并销毁（一次性）。attempt 缺失 → 4001；不通过/过期 → 4002 */
     public void verify(Attempt attempt) {
-        if (attempt == null || attempt.captchaId() == null || attempt.captchaId().isBlank()) {
+        if (attempt == null || attempt.captchaId() == null || attempt.captchaId().isBlank()
+                || attempt.offset() == null) {
             throw new BizException(ApiCodes.CAPTCHA_REQUIRED, "请拖动滑块完成图形验证");
         }
         Entry entry = store.remove(attempt.captchaId());
@@ -61,7 +63,7 @@ public class SlideCaptchaService {
         }
         Integer offset = attempt.offset();
         Long cost = attempt.costMillis();
-        if (offset == null || cost == null || cost < MIN_DRAG_MS || cost > MAX_DRAG_MS
+        if (cost == null || cost < MIN_DRAG_MS || cost > MAX_DRAG_MS
                 || Math.abs(offset - entry.targetX()) > TOLERANCE_PX) {
             throw new BizException(ApiCodes.CAPTCHA_INVALID, "滑块验证未通过，请重新拖动");
         }

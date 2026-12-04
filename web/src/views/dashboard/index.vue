@@ -1,19 +1,19 @@
 <template>
   <div class="page dash">
     <!-- 问候横幅 -->
-    <section class="hero">
+    <section class="hero panel">
       <div class="hero-rings">
         <span class="ring r1" />
         <span class="ring r2" />
         <span class="ring r3" />
-        <span class="core mono">RBAC</span>
+        <span class="core mono">IAM</span>
       </div>
       <div class="hero-body">
         <div class="overline mono">DASHBOARD · 控制台</div>
         <h1 class="greet">{{ greeting }}，{{ store.userInfo?.nickname || store.userInfo?.username }}</h1>
         <p class="date-line mono">{{ dateText }}</p>
         <p class="hero-desc">
-          这是 iam-base 基座的默认首页。左侧菜单由后端角色动态下发，在「菜单管理」里把
+          这是 IAM 基座的默认首页。左侧菜单由后端角色动态下发，在「菜单管理」里把
           component 指向你的业务页面即可扩展。
         </p>
       </div>
@@ -21,7 +21,7 @@
 
     <!-- 统计卡片 -->
     <section class="stat-grid">
-      <div v-for="s in statCards" :key="s.label" class="stat-card">
+      <div v-for="s in statCards" :key="s.label" class="stat-card panel">
         <span class="stat-ico" :class="s.tone"><el-icon :size="20"><component :is="s.icon" /></el-icon></span>
         <div class="stat-meta">
           <div class="stat-value mono">{{ s.value ?? '—' }}</div>
@@ -32,7 +32,7 @@
 
     <!-- 权限 / 能力 -->
     <section class="info-grid">
-      <div class="info-card">
+      <div class="info-card panel">
         <header class="info-head">
           <h3>我的权限</h3>
           <span class="info-tag mono" v-if="isSuper">SUPER ADMIN</span>
@@ -53,7 +53,7 @@
         </template>
       </div>
 
-      <div class="info-card">
+      <div class="info-card panel">
         <header class="info-head">
           <h3>基座能力</h3>
           <span class="info-tag mono">CORE</span>
@@ -163,26 +163,17 @@ onMounted(async () => {
   gap: 18px;
 }
 
-/* ---------- 问候横幅 ---------- */
+/* ---------- 问候横幅：暮色渐变 + 玻璃 ---------- */
 .hero {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
-  border: 1px solid var(--iam-border);
-  background:
-    linear-gradient(115deg, rgba(79, 124, 255, 0.16), rgba(34, 211, 238, 0.06) 46%, transparent 72%),
-    var(--iam-surface);
   padding: 30px 34px;
-}
-
-.hero::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(79, 124, 255, 0.5), transparent);
+  border-radius: 18px;
+  background:
+    linear-gradient(115deg, rgba(249, 115, 22, 0.16), rgba(168, 85, 247, 0.1) 46%, transparent 72%),
+    rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
 
 .hero-body {
@@ -194,7 +185,7 @@ onMounted(async () => {
 .overline {
   font-size: 10px;
   letter-spacing: 0.3em;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.45);
   margin-bottom: 10px;
 }
 
@@ -202,14 +193,14 @@ onMounted(async () => {
   margin: 0 0 6px;
   font-size: 26px;
   font-weight: 700;
-  color: var(--iam-text-1);
+  color: #fff;
   letter-spacing: 0.4px;
 }
 
 .date-line {
   margin: 0 0 14px;
   font-size: 12.5px;
-  color: var(--iam-text-2);
+  color: rgba(255, 255, 255, 0.6);
   letter-spacing: 0.06em;
 }
 
@@ -217,10 +208,10 @@ onMounted(async () => {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.75;
-  color: var(--iam-text-2);
+  color: rgba(255, 255, 255, 0.62);
 }
 
-/* 同心环装饰 */
+/* 同心环装饰：暮色光晕（对应黄昏地平线） */
 .hero-rings {
   position: absolute;
   right: 26px;
@@ -236,7 +227,15 @@ onMounted(async () => {
   inset: 0;
   margin: auto;
   border-radius: 50%;
-  border: 1px solid rgba(79, 124, 255, 0.28);
+  border: 1px solid rgba(249, 115, 22, 0.32);
+}
+
+.ring.r2 {
+  border-color: rgba(168, 85, 247, 0.28);
+}
+
+.ring.r3 {
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .ring.r1 {
@@ -247,13 +246,11 @@ onMounted(async () => {
 .ring.r2 {
   width: 170px;
   height: 170px;
-  border-color: rgba(34, 211, 238, 0.24);
 }
 
 .ring.r3 {
   width: 100px;
   height: 100px;
-  border-color: rgba(148, 163, 184, 0.2);
 }
 
 .core {
@@ -266,22 +263,22 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.14em;
-  color: #cfe0ff;
-  background: linear-gradient(135deg, rgba(79, 124, 255, 0.3), rgba(34, 211, 238, 0.22));
-  border: 1px solid rgba(79, 124, 255, 0.45);
-  box-shadow: 0 0 32px rgba(79, 124, 255, 0.35);
+  color: #ffe8d6;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.4), rgba(168, 85, 247, 0.3));
+  border: 1px solid rgba(249, 115, 22, 0.5);
+  box-shadow: 0 0 32px rgba(249, 115, 22, 0.4);
   animation: pulse 3.6s ease-in-out infinite;
 }
 
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 48px rgba(79, 124, 255, 0.5);
+    box-shadow: 0 0 48px rgba(249, 115, 22, 0.55);
   }
 }
 
-/* ---------- 统计卡片 ---------- */
+/* ---------- 统计卡片：玻璃 + 暮色图标 ---------- */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -294,63 +291,64 @@ onMounted(async () => {
   gap: 14px;
   padding: 18px 20px;
   border-radius: 16px;
-  border: 1px solid var(--iam-border);
-  background: var(--iam-surface);
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(79, 124, 255, 0.4);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 20px rgba(79, 124, 255, 0.1);
+  border-color: rgba(249, 115, 22, 0.4);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    0 0 20px rgba(249, 115, 22, 0.12);
 }
 
 .stat-ico {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
 }
 
+/* 暮色四色：橙 / 紫 / 玫红 / 琥珀 */
 .stat-ico.t1 {
-  background: linear-gradient(135deg, #4f7cff, #2f9dff);
-  box-shadow: 0 4px 16px rgba(79, 124, 255, 0.35);
+  background: linear-gradient(135deg, #f97316, #fb923c);
+  box-shadow: 0 4px 16px rgba(249, 115, 22, 0.4);
 }
 
 .stat-ico.t2 {
-  background: linear-gradient(135deg, #818cf8, #4f7cff);
-  box-shadow: 0 4px 16px rgba(129, 140, 248, 0.35);
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
+  box-shadow: 0 4px 16px rgba(168, 85, 247, 0.4);
 }
 
 .stat-ico.t3 {
-  background: linear-gradient(135deg, #22d3ee, #2dd4bf);
-  box-shadow: 0 4px 16px rgba(34, 211, 238, 0.3);
+  background: linear-gradient(135deg, #eb5a8c, #e0705f);
+  box-shadow: 0 4px 16px rgba(235, 90, 140, 0.38);
 }
 
 .stat-ico.t4 {
-  background: linear-gradient(135deg, #a78bfa, #6f97ff);
-  box-shadow: 0 4px 16px rgba(167, 139, 250, 0.3);
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+  box-shadow: 0 4px 16px rgba(251, 191, 36, 0.36);
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 600;
-  color: var(--iam-text-1);
+  color: #fff;
   line-height: 1.1;
 }
 
 .stat-label {
   font-size: 12px;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.45);
   margin-top: 3px;
   letter-spacing: 0.3px;
 }
 
-/* ---------- 信息区 ---------- */
+/* ---------- 信息区：玻璃 ---------- */
 .info-grid {
   display: grid;
   grid-template-columns: 3fr 2fr;
@@ -360,8 +358,6 @@ onMounted(async () => {
 
 .info-card {
   border-radius: 16px;
-  border: 1px solid var(--iam-border);
-  background: var(--iam-surface);
   padding: 18px 20px;
 }
 
@@ -376,18 +372,18 @@ onMounted(async () => {
   margin: 0;
   font-size: 14.5px;
   font-weight: 600;
-  color: var(--iam-text-1);
+  color: #fff;
   letter-spacing: 0.3px;
 }
 
 .info-tag {
   font-size: 10px;
   letter-spacing: 0.18em;
-  color: var(--iam-accent);
+  color: #fdba74;
   padding: 3px 8px;
   border-radius: 999px;
-  border: 1px solid rgba(34, 211, 238, 0.3);
-  background: rgba(34, 211, 238, 0.07);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  background: rgba(249, 115, 22, 0.09);
 }
 
 .super-chip {
@@ -397,9 +393,9 @@ onMounted(async () => {
   padding: 14px 16px;
   border-radius: 12px;
   font-size: 13px;
-  color: #dfe8ff;
-  background: linear-gradient(120deg, rgba(79, 124, 255, 0.16), rgba(34, 211, 238, 0.1));
-  border: 1px solid rgba(79, 124, 255, 0.32);
+  color: #ffedd5;
+  background: linear-gradient(120deg, rgba(249, 115, 22, 0.2), rgba(168, 85, 247, 0.14));
+  border: 1px solid rgba(249, 115, 22, 0.35);
 }
 
 .perm-cloud {
@@ -412,11 +408,11 @@ onMounted(async () => {
 
 .perm-chip {
   font-size: 11.5px;
-  color: #a9bcf0;
+  color: rgba(255, 255, 255, 0.85);
   padding: 4px 9px;
   border-radius: 7px;
-  background: rgba(79, 124, 255, 0.09);
-  border: 1px solid rgba(79, 124, 255, 0.22);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .expand-btn {
@@ -426,17 +422,17 @@ onMounted(async () => {
   margin-top: 12px;
   padding: 5px 12px;
   font-size: 12px;
-  color: var(--iam-text-2);
+  color: rgba(255, 255, 255, 0.65);
   background: transparent;
-  border: 1px dashed var(--iam-border-strong);
+  border: 1px dashed rgba(255, 255, 255, 0.28);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .expand-btn:hover {
-  color: #8fb0ff;
-  border-color: rgba(79, 124, 255, 0.5);
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.5);
 }
 
 .cap-grid {
@@ -459,39 +455,39 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9ec2ff;
-  background: rgba(79, 124, 255, 0.12);
-  border: 1px solid rgba(79, 124, 255, 0.26);
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.12);
+  border: 1px solid rgba(249, 115, 22, 0.3);
 }
 
 .cap-item b {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: var(--iam-text-1);
+  color: #fff;
   margin-bottom: 2px;
 }
 
 .cap-item span {
   font-size: 11.5px;
   line-height: 1.5;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .cap-foot {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px dashed var(--iam-border);
+  border-top: 1px dashed rgba(255, 255, 255, 0.16);
   font-size: 11.5px;
-  color: var(--iam-text-3);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .cap-foot code {
-  color: var(--iam-accent);
+  color: #fdba74;
   font-size: 11px;
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(34, 211, 238, 0.08);
+  background: rgba(249, 115, 22, 0.1);
 }
 
 /* ---------- 响应式 ---------- */
