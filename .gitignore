@@ -1,0 +1,12 @@
+.DS_Store
+.idea/
+*.iml
+.vscode/
+node_modules/
+dist/
+target/
+*.log
+.env
+
+# 运行时生成的 JWT 签名密钥（泄露 = 可伪造任意 token，严禁提交）
+server/config/keys/

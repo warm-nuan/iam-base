@@ -1,0 +1,61 @@
+# iam-base
+
+前后端一体的权限管理基座：**一套代码，两种用法**——拉分支内嵌开发业务系统，或独立部署供业务系统走 API 依赖。
+
+## 功能
+
+**管理员域（B 端 RBAC）**
+- 用户 / 角色 / 菜单（目录 / 页面 / 按钮三级）/ 权限点管理
+- 前端动态菜单路由 + `v-perm` 按钮级权限
+- 改密踢人、禁用即生效（token_version 机制）、refresh token 轮换
+- 操作审计日志（入参自动脱敏）
+
+**会员域（C 端认证）**
+- 手机号 + 密码注册登录、短信验证码登录、微信小程序登录（身份可插拔绑定）
+- 会员管理：查询 / 禁用 / 重置密码 / 解绑身份 / 登录日志
+
+**对外能力**
+- RS256 双密钥：管理员与会员 token 在密码学层面互相隔离
+- `GET /.well-known/jwks.json` 公钥端点：外部服务（如 Python agent 服务）本地验签，无需回调
+- `POST /api/permissions/check` 轻量鉴权查询
+
+## 快速开始
+
+依赖：JDK 21、Maven、Node 18+、Docker。
+
+```bash
+# 1. MySQL（首次启动自动建库建表 + 种子数据）
+docker compose up -d
+
+# 2. 后端（http://localhost:8081）
+cd server
+SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+
+# 3. 前端（http://localhost:5174）
+cd web
+npm install
+npm run dev
+```
+
+默认管理员：`admin / 123456`（登录后请立即修改）。
+
+dev profile 下短信验证码会直接回显在 `/api/member/auth/sms/send` 响应里，方便本地联调；生产环境严禁开启。
+
+## 技术栈
+
+| 端 | 技术 |
+|---|---|
+| 后端 | Java 21 · Spring Boot 3.4 · MyBatis-Plus · MySQL 8 · nimbus-jose-jwt |
+| 前端 | Vue 3 · TypeScript · Vite · Element Plus · Pinia |
+
+## 基于本基座开发业务系统
+
+- **拉分支内嵌**：fork 本仓库，业务代码放 `modules/biz`（表用 `biz_` 前缀），C 端接口挂 `/api/member/**`，管理端接口挂 `/api/admin/**` + `@RequiresPermission`
+- **独立部署**：基座单独跑，业务系统（任意语言）验 JWT 或调 `/api/permissions/check`
+- **AI / agent 能力**：另起 Python 服务，从 JWKS 端点取 member 公钥本地验签即可接入，基座语言不约束业务语言
+
+详细规范见 [AGENTS.md](AGENTS.md)。
+
+## License
+
+[MIT](LICENSE)

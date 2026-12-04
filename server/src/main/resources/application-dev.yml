@@ -1,0 +1,13 @@
+# 本地开发配置：SPRING_PROFILES_ACTIVE=dev 时生效
+logging:
+  level:
+    com.iambase: debug
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+iam:
+  sms:
+    # 验证码回显到发送接口响应，方便本地没有真实短信通道时联调
+    echo-code: true

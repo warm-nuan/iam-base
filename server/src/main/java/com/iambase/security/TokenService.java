@@ -1,0 +1,183 @@
+package com.iambase.security;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.iambase.common.BizException;
+import com.iambase.config.IamProperties;
+import com.iambase.modules.system.entity.SysRefreshToken;
+import com.iambase.modules.system.mapper.SysRefreshTokenMapper;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.Date;
+import java.util.HexFormat;
+import java.util.UUID;
+
+/**
+ * access token：RS256 JWT（无状态，业务方可用公钥本地验签）
+ * refresh token：随机串，库中只存 SHA-256 摘要，使用即轮换。
+ */
+@Service
+public class TokenService {
+
+    private final KeyManager keyManager;
+    private final IamProperties props;
+    private final SysRefreshTokenMapper refreshTokenMapper;
+    private final SecureRandom random = new SecureRandom();
+
+    public TokenService(KeyManager keyManager, IamProperties props,
+                        SysRefreshTokenMapper refreshTokenMapper) {
+        this.keyManager = keyManager;
+        this.props = props;
+        this.refreshTokenMapper = refreshTokenMapper;
+    }
+
+    public record AccessPrincipal(long userId, Domain domain, Integer ver) {}
+
+    // ────────────────────────── access token ──────────────────────────
+
+    public String issueAccessToken(Domain domain, long userId, String username, Integer tokenVersion) {
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
+                .issuer("iam-base")
+                .subject(String.valueOf(userId))
+                .jwtID(UUID.randomUUID().toString())
+                .issueTime(new Date())
+                .expirationTime(Date.from(Instant.now().plus(accessTtl(domain))))
+                .claim("domain", domain.name().toLowerCase());
+        if (username != null) {
+            builder.claim("name", username);
+        }
+        if (tokenVersion != null) {
+            builder.claim("ver", tokenVersion);
+        }
+        SignedJWT jwt = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256)
+                        .keyID(domain.getKid())
+                        .type(JOSEObjectType.JWT)
+                        .build(),
+                builder.build());
+        try {
+            jwt.sign(new RSASSASigner(keyManager.key(domain)));
+        } catch (JOSEException e) {
+            throw new IllegalStateException("签发 token 失败", e);
+        }
+        return jwt.serialize();
+    }
+
+    /**
+     * 校验 access token。expected 为 null 时不限定域（供 /api/permissions/check 使用）。
+     */
+    public AccessPrincipal verifyAccessToken(String token, Domain expected) {
+        SignedJWT jwt;
+        try {
+            jwt = SignedJWT.parse(token);
+        } catch (Exception e) {
+            throw new BizException(401, "token 格式错误");
+        }
+        Domain actual = Domain.fromKid(jwt.getHeader().getKeyID());
+        if (actual == null) {
+            throw new BizException(401, "token 无效");
+        }
+        if (expected != null && actual != expected) {
+            throw new BizException(401, "token 身份域不匹配");
+        }
+        try {
+            if (!jwt.verify(new RSASSAVerifier(keyManager.key(actual)))) {
+                throw new BizException(401, "token 签名校验失败");
+            }
+            JWTClaimsSet claims = jwt.getJWTClaimsSet();
+            if (new Date().after(claims.getExpirationTime())) {
+                throw new BizException(401, "token 已过期");
+            }
+            Integer ver = claims.getIntegerClaim("ver");
+            return new AccessPrincipal(Long.parseLong(claims.getSubject()), actual, ver);
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BizException(401, "token 校验失败");
+        }
+    }
+
+    // ────────────────────────── refresh token ──────────────────────────
+
+    public String issueRefreshToken(Domain domain, long userId, String ip) {
+        byte[] buf = new byte[32];
+        random.nextBytes(buf);
+        String raw = HexFormat.of().formatHex(buf);
+        SysRefreshToken entity = new SysRefreshToken();
+        entity.setTokenHash(sha256(raw));
+        entity.setDomain(domain.name().toLowerCase());
+        entity.setUserId(userId);
+        entity.setExpiresAt(LocalDateTime.now().plus(refreshTtl(domain)));
+        entity.setCreatedIp(ip == null ? "" : ip);
+        refreshTokenMapper.insert(entity);
+        return raw;
+    }
+
+    /** 校验并消费（轮换制：旧 refresh token 立即作废）。返回 userId。 */
+    public long consumeRefreshToken(String raw, Domain expected) {
+        SysRefreshToken entity = refreshTokenMapper.selectOne(
+                Wrappers.<SysRefreshToken>lambdaQuery()
+                        .eq(SysRefreshToken::getTokenHash, sha256(raw)));
+        if (entity == null) {
+            throw new BizException(401, "refresh token 无效");
+        }
+        if (!entity.getDomain().equalsIgnoreCase(expected.name())) {
+            throw new BizException(401, "refresh token 身份域不匹配");
+        }
+        refreshTokenMapper.deleteById(entity.getId());
+        if (entity.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BizException(401, "refresh token 已过期，请重新登录");
+        }
+        return entity.getUserId();
+    }
+
+    public void revokeRefreshToken(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        refreshTokenMapper.delete(Wrappers.<SysRefreshToken>lambdaQuery()
+                .eq(SysRefreshToken::getTokenHash, sha256(raw)));
+    }
+
+    /** 用户被禁用时，吊销其全部 refresh token */
+    public void revokeAllRefreshTokens(Domain domain, long userId) {
+        refreshTokenMapper.delete(Wrappers.<SysRefreshToken>lambdaQuery()
+                .eq(SysRefreshToken::getDomain, domain.name().toLowerCase())
+                .eq(SysRefreshToken::getUserId, userId));
+    }
+
+    // ────────────────────────── helper ──────────────────────────
+
+    private Duration accessTtl(Domain domain) {
+        var token = props.getToken();
+        return domain == Domain.ADMIN ? token.getAdminAccessTtl() : token.getMemberAccessTtl();
+    }
+
+    private Duration refreshTtl(Domain domain) {
+        var token = props.getToken();
+        return domain == Domain.ADMIN ? token.getAdminRefreshTtl() : token.getMemberRefreshTtl();
+    }
+
+    private static String sha256(String raw) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(raw.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
