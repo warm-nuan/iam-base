@@ -2,8 +2,31 @@ import http from './http'
 
 /** 所有函数的返回值已经是后端 R.data 部分 */
 
+/** 业务错误码（与后端 ApiCodes 对应） */
+export const BizCode = {
+  /** 需要先完成滑块图形验证 */
+  CAPTCHA_REQUIRED: 4001,
+  /** 滑块验证未通过或已过期 */
+  CAPTCHA_INVALID: 4002,
+  /** 登录失败次数过多，账号临时锁定 */
+  ACCOUNT_LOCKED: 423,
+} as const
+
+/** 滑块验证结果：随登录 / 短信发送请求一并提交 */
+export interface SlideCaptchaPayload {
+  captchaId: string
+  /** 拖动终点（画布 x 坐标，px） */
+  offset: number
+  /** 拖动耗时（ms） */
+  costMillis: number
+}
+
+export const captchaApi = {
+  slide: () => http.get('/captcha/slide'),
+}
+
 export const authApi = {
-  login: (data: { username: string; password: string }) =>
+  login: (data: { username: string; password: string; captcha?: SlideCaptchaPayload }) =>
     http.post('/admin/auth/login', data),
   logout: (refreshToken: string) => http.post('/admin/auth/logout', { refreshToken }),
   me: () => http.get('/admin/auth/me'),
@@ -21,6 +44,7 @@ export const userApi = {
     http.put(`/admin/users/${id}/roles`, { roleIds }),
   roleIds: (id: number) => http.get(`/admin/users/${id}/roles`),
   remove: (id: number) => http.delete(`/admin/users/${id}`),
+  unlock: (id: number) => http.put(`/admin/users/${id}/unlock`),
 }
 
 export const roleApi = {
@@ -59,4 +83,5 @@ export const memberApi = {
     http.delete(`/admin/members/${id}/auths/${authId}`),
   loginLogs: (id: number, params: { page: number; size: number }) =>
     http.get(`/admin/members/${id}/logs`, { params }),
+  unlock: (id: number) => http.put(`/admin/members/${id}/unlock`),
 }

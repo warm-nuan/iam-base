@@ -62,6 +62,14 @@ public class MemberAdminController {
         return R.ok();
     }
 
+    @PutMapping("/{id}/unlock")
+    @RequiresPermission("member:unlock")
+    @AuditLog(module = "会员管理", action = "解锁登录")
+    public R<Void> unlock(@PathVariable Long id) {
+        mgmtService.unlock(id);
+        return R.ok();
+    }
+
     @GetMapping("/{id}/auths")
     @RequiresPermission("member:list")
     public R<List<MemberAuth>> auths(@PathVariable Long id) {

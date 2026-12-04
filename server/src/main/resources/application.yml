@@ -37,6 +37,7 @@ management:
 # iam-base 配置说明
 #   token.*    各域 access/refresh token 有效期
 #   sms.echo-code  true 时短信验证码直接回显在发送接口响应里（仅供本地联调，生产必须 false）
+#   login.*    登录保护：连续密码错误 1 次后需滑块验证码，6 次锁定 24 小时（到期自动解锁）
 #   wechat.*   微信小程序登录；appid/secret 留空表示未启用
 # ─────────────────────────────────────────────────────────────
 iam:
@@ -48,6 +49,10 @@ iam:
     member-refresh-ttl: 30d
   sms:
     echo-code: false
+  login:
+    captcha-after-failures: 1
+    max-fail-attempts: 6
+    lock-duration: 24h
   wechat:
     appid: ""
     secret: ""

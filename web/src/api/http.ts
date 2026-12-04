@@ -85,7 +85,10 @@ http.interceptors.response.use(
       return Promise.reject(new Error(body.msg))
     }
     ElMessage.error(body.msg || '请求失败')
-    return Promise.reject(new Error(body.msg || '请求失败'))
+    // 业务错误：把 code 挂到 Error 上，调用方可按 code 分支（如 4001 需要滑块验证）
+    const error = new Error(body.msg || '请求失败') as Error & { code?: number }
+    error.code = body.code
+    return Promise.reject(error)
   },
   async (err) => {
     const status = err.response?.status

@@ -50,6 +50,7 @@ public class DataSeeder implements CommandLineRunner {
             {4L, 2L, "用户编辑", 3, "", "", "user:update", "", 2},
             {5L, 2L, "用户删除", 3, "", "", "user:delete", "", 3},
             {6L, 2L, "重置密码", 3, "", "", "user:resetpwd", "", 4},
+            {7L, 2L, "解锁登录", 3, "", "", "user:unlock", "", 5},
             {10L, 1L, "角色管理", 2, "/system/role", "system/role/index", "role:list", "Avatar", 2},
             {11L, 10L, "角色新增", 3, "", "", "role:create", "", 1},
             {12L, 10L, "角色编辑", 3, "", "", "role:update", "", 2},
@@ -64,6 +65,7 @@ public class DataSeeder implements CommandLineRunner {
             {32L, 30L, "重置密码", 3, "", "", "member:resetpwd", "", 2},
             {33L, 30L, "解绑身份", 3, "", "", "member:unbind", "", 3},
             {34L, 30L, "登录日志", 3, "", "", "member:log", "", 4},
+            {35L, 30L, "解锁登录", 3, "", "", "member:unlock", "", 5},
     };
 
     @Override
