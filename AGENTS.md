@@ -36,21 +36,22 @@ iam-base is a full-stack **identity & access management base kit**, meant to be 
 ## Commands
 
 ```bash
-# 1. Local MySQL (database created automatically on first boot)
-docker compose up -d
+# 1. Full stack in Docker (default): MySQL + backend + frontend
+docker compose up -d --build
+#   frontend: http://localhost        (nginx serving the built SPA, proxying /api and /.well-known)
+#   backend:  http://localhost:8081   (health check: /actuator/health)
+#   JWT signing keys are bind-mounted from server/config/keys (gitignored) — never baked into images.
+#   Logs are dual-channel: stdout via `docker logs` (json-file rotation 50m x 5 in compose) plus a
+#   daily-rotated file channel in server/logs/ (14 days, enabled by IAM_LOG_FILE) that survives rebuilds.
 
-# 2. Backend (dev profile: SQL logging + SMS code echo)
-cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
-#   health check: http://localhost:8081/actuator/health
-
-# 3. Backend tests
+# 2. Backend tests
 cd server && mvn test
 
-# 4. Frontend (port fixed at 5174; proxies /api and /.well-known to 8081)
+# 3. Local hot-reload development (database stays in Docker)
+docker compose up -d mysql
+cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 cd web && npm install && npm run dev
-
-# 5. Frontend build
-cd web && npm run build
+#   vite serves at 5174 (strict port) and proxies /api and /.well-known to 8081
 ```
 
 Minimum acceptance after backend changes: admin login → call `/api/admin/auth/menus` with the token → call `/api/permissions/check` with it.

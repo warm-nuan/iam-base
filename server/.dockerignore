@@ -1,0 +1,8 @@
+# 构建产物与本地运行产物
+target
+
+# 红线：JWT 签名密钥严禁进入镜像（密钥通过 compose 的 bind mount 挂入）
+config/keys
+
+.git
+*.md

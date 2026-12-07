@@ -19,6 +19,20 @@ spring:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
 
+# 日志双通道（对齐 eco / common-server 口径）：stdout 给 docker logs（轮转由
+# compose 的 json-file 50m×5 接管）；文件通道给出 IAM_LOG_FILE 才启用，按天
+# 轮转保留 14 份，生产挂宿主目录——json-file 日志随容器重建销毁，文件通道
+# 保证跨部署可查。两通道同格式，grep 无割裂
+logging:
+  file:
+    name: ${IAM_LOG_FILE:}
+  logback:
+    rollingpolicy:
+      max-history: 14
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%logger{36}] %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%logger{36}] %msg%n"
+
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

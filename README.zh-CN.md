@@ -26,23 +26,27 @@
 
 ## 快速开始
 
-依赖：JDK 21、Maven、Node 18+、Docker。
+依赖：Docker。
 
 ```bash
-# 1. MySQL（首次启动自动建库建表 + 种子数据）
-docker compose up -d
+# 一键全栈：MySQL + 后端 + 前端（首次启动自动建库建表 + 种子数据）
+docker compose up -d --build
 
-# 2. 后端（http://localhost:8081）
-cd server
-SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
-
-# 3. 前端（http://localhost:5174）
-cd web
-npm install
-npm run dev
+# 前端  http://localhost        （管理控制台，nginx 托管）
+# 后端  http://localhost:8081   （健康检查 /actuator/health）
 ```
 
 默认管理员：`admin / 123456`（登录后请立即修改）。
+
+JWT 签名密钥放在 `server/config/keys/`（已 gitignore），以 bind mount 挂进容器，镜像重建不换钥、token 不失效。生产环境请覆盖 `IAM_DB_*` 环境变量并保持 `TZ=Asia/Shanghai`。日志为双通道：`docker logs`（stdout，由 json-file 驱动轮转）+ 按天轮转的文件通道挂载在 `server/logs/`（保留 14 天），容器重建后历史仍可查。
+
+需要热更新开发？只把 MySQL 留在 Docker，其余本地跑：
+
+```bash
+docker compose up -d mysql
+cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+cd web && npm install && npm run dev   # http://localhost:5174
+```
 
 dev profile 下短信验证码会直接回显在 `/api/member/auth/sms/send` 响应里，方便本地联调；生产环境严禁开启。
 

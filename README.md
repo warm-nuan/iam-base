@@ -26,23 +26,27 @@ Designed for admin consoles of all kinds: enterprise back offices, ERP, game / m
 
 ## Quick Start
 
-Prerequisites: JDK 21, Maven, Node 18+, Docker.
+Prerequisites: Docker.
 
 ```bash
-# 1. MySQL (database, schema and seed data are created automatically on first boot)
-docker compose up -d
+# All in one: MySQL + backend + frontend (schema and seed data are created automatically)
+docker compose up -d --build
 
-# 2. Backend (http://localhost:8081)
-cd server
-SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
-
-# 3. Frontend (http://localhost:5174)
-cd web
-npm install
-npm run dev
+# Frontend  http://localhost        (admin console, nginx-served)
+# Backend   http://localhost:8081   (health: /actuator/health)
 ```
 
 Default administrator: `admin / 123456` — change it immediately after first login.
+
+JWT signing keys live in `server/config/keys/` (gitignored) and are bind-mounted into the container, so existing tokens survive image rebuilds. For production set `IAM_DB_*` environment variables and keep `TZ=Asia/Shanghai`. Logs are dual-channel: `docker logs` (stdout, rotated by the json-file driver) plus a daily-rotated file channel mounted at `server/logs/` keeping 14 days, so history survives container rebuilds.
+
+Prefer hot-reload development? Keep only MySQL in Docker and run the rest locally:
+
+```bash
+docker compose up -d mysql
+cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+cd web && npm install && npm run dev   # http://localhost:5174
+```
 
 Under the `dev` profile the SMS code is echoed in the response of `/api/member/auth/sms/send` for local testing. Never enable this in production.
 

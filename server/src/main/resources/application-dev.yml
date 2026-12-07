@@ -5,7 +5,8 @@ logging:
 
 mybatis-plus:
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # SQL 日志走 slf4j（与统一格式/双通道一致），配合上面 com.iambase: debug 输出
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
 
 iam:
   sms:

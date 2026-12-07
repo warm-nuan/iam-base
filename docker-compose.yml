@@ -1,4 +1,7 @@
-# 本地开发用 MySQL（首次启动自动建库 iam_base）
+# 全容器化运行：MySQL + 后端 + 前端，一键起整套
+#   docker compose up -d --build
+#   前端 http://localhost（nginx 托管并反代 /api）
+#   后端 http://localhost:8081（健康检查 /actuator/health）
 services:
   mysql:
     image: mysql:8.0
@@ -14,6 +17,52 @@ services:
     command: --default-time-zone=+08:00
     volumes:
       - iam-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-piam123456"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: &stdout-log-rotation
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+        compress: "true"
+
+  server:
+    build: ./server
+    container_name: iam-server
+    ports:
+      - "8081:8081"
+    environment:
+      IAM_DB_HOST: mysql
+      TZ: Asia/Shanghai
+      # 日志文件通道（stdout 之外的第二天）：按天轮转保留 14 份，宿主落
+      # server/logs/——json-file 日志随容器重建销毁，挂载保证跨部署可查
+      IAM_LOG_FILE: /app/logs/iam-server.log
+    volumes:
+      # JWT 签名密钥落在宿主机 server/config/keys（已 gitignore）：
+      # 容器重建不换钥、token 不失效；严禁把密钥打进镜像
+      - ./server/config/keys:/app/config/keys
+      - ./server/logs:/app/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+    logging: *stdout-log-rotation
+
+  web:
+    build: ./web
+    container_name: iam-web
+    ports:
+      - "80:80"
+    volumes:
+      # nginx 日志文件通道：宿主落 web/logs/（stdout 双写之外的第二天）
+      - ./web/logs:/var/log/nginx
+    depends_on:
+      - server
+    logging: *stdout-log-rotation
 
 volumes:
   iam-mysql-data:
+    # 钉死卷名（不带项目前缀）：兼容本项目早期手工创建的卷，历史数据原地保留
+    name: iam-mysql-data

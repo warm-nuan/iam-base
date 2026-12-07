@@ -16,3 +16,7 @@ target/
 # Runtime-generated JWT signing keys — a leaked keypair can forge arbitrary
 # tokens; never commit this directory
 server/config/keys/
+
+# Log file channel (host side of the /app/logs bind mount)
+server/logs/
+web/logs/
