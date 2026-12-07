@@ -6,6 +6,16 @@ An IAM (identity & access management) base kit with frontend and backend — one
 
 Designed for admin consoles of all kinds: enterprise back offices, ERP, game / mini-program backends.
 
+## Screenshots
+
+**Login** — the dark login card, language switcher remembered per browser:
+
+![Login page](docs/images/login.png)
+
+**Workbench** — sidebar menus generated dynamically from RBAC, dark console theme out of the box:
+
+![Workbench](docs/images/dashboard.png)
+
 ## Features
 
 **Admin domain (B-end RBAC)**
