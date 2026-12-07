@@ -38,13 +38,13 @@ export const userApi = {
     http.get('/admin/users', { params }),
   create: (data: Record<string, unknown>) => http.post('/admin/users', data),
   update: (data: Record<string, unknown>) => http.put('/admin/users', data),
-  resetPassword: (id: number, password: string) =>
+  resetPassword: (id: string, password: string) =>
     http.put(`/admin/users/${id}/password`, { password }),
-  assignRoles: (id: number, roleIds: number[]) =>
+  assignRoles: (id: string, roleIds: string[]) =>
     http.put(`/admin/users/${id}/roles`, { roleIds }),
-  roleIds: (id: number) => http.get(`/admin/users/${id}/roles`),
-  remove: (id: number) => http.delete(`/admin/users/${id}`),
-  unlock: (id: number) => http.put(`/admin/users/${id}/unlock`),
+  roleIds: (id: string) => http.get(`/admin/users/${id}/roles`),
+  remove: (id: string) => http.delete(`/admin/users/${id}`),
+  unlock: (id: string) => http.put(`/admin/users/${id}/unlock`),
 }
 
 export const roleApi = {
@@ -53,9 +53,9 @@ export const roleApi = {
   listAll: () => http.get('/admin/roles/all'),
   create: (data: Record<string, unknown>) => http.post('/admin/roles', data),
   update: (data: Record<string, unknown>) => http.put('/admin/roles', data),
-  remove: (id: number) => http.delete(`/admin/roles/${id}`),
-  menuIds: (id: number) => http.get(`/admin/roles/${id}/menus`),
-  assignMenus: (id: number, menuIds: number[]) =>
+  remove: (id: string) => http.delete(`/admin/roles/${id}`),
+  menuIds: (id: string) => http.get(`/admin/roles/${id}/menus`),
+  assignMenus: (id: string, menuIds: string[]) =>
     http.put(`/admin/roles/${id}/menus`, { menuIds }),
 }
 
@@ -63,7 +63,7 @@ export const menuApi = {
   tree: () => http.get('/admin/menus'),
   create: (data: Record<string, unknown>) => http.post('/admin/menus', data),
   update: (data: Record<string, unknown>) => http.put('/admin/menus', data),
-  remove: (id: number) => http.delete(`/admin/menus/${id}`),
+  remove: (id: string) => http.delete(`/admin/menus/${id}`),
 }
 
 export const memberApi = {
@@ -74,14 +74,14 @@ export const memberApi = {
     phone?: string
     status?: number
   }) => http.get('/admin/members', { params }),
-  updateStatus: (id: number, status: number) =>
+  updateStatus: (id: string, status: number) =>
     http.put(`/admin/members/${id}/status`, { status }),
-  resetPassword: (id: number, password: string) =>
+  resetPassword: (id: string, password: string) =>
     http.put(`/admin/members/${id}/password`, { password }),
-  auths: (id: number) => http.get(`/admin/members/${id}/auths`),
-  unbind: (id: number, authId: number) =>
+  auths: (id: string) => http.get(`/admin/members/${id}/auths`),
+  unbind: (id: string, authId: string) =>
     http.delete(`/admin/members/${id}/auths/${authId}`),
-  loginLogs: (id: number, params: { page: number; size: number }) =>
+  loginLogs: (id: string, params: { page: number; size: number }) =>
     http.get(`/admin/members/${id}/logs`, { params }),
-  unlock: (id: number) => http.put(`/admin/members/${id}/unlock`),
+  unlock: (id: string) => http.put(`/admin/members/${id}/unlock`),
 }
