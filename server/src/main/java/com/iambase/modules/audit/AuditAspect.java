@@ -1,6 +1,7 @@
 package com.iambase.modules.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iambase.common.ClientIps;
 import com.iambase.modules.system.entity.SysAuditLog;
 import com.iambase.modules.system.mapper.SysAuditLogMapper;
 import com.iambase.security.AuthContext;
@@ -63,7 +64,7 @@ public class AuditAspect {
                 HttpServletRequest request = attrs.getRequest();
                 entity.setMethod(request.getMethod());
                 entity.setUri(request.getRequestURI());
-                entity.setIp(clientIp(request));
+                entity.setIp(ClientIps.from(request));
             }
 
             String detail = serializeArgs(pjp.getArgs());
@@ -98,13 +99,5 @@ public class AuditAspect {
             sb.setLength(sb.length() - 1);
         }
         return sb.append("]").toString();
-    }
-
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }
