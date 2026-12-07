@@ -39,6 +39,9 @@ const enUS: typeof zhCN = {
     unlockTitle: 'Unlock confirm',
     unlocked: 'Unlocked',
     confirmDeleteName: 'Delete "{name}"?',
+    phonePh: 'CN 11-digit, or +CC international',
+    phoneInvalid: 'Invalid phone: CN 11-digit or +CC',
+    emailInvalid: 'Invalid email address',
   },
   layout: {
     console: 'Console',
@@ -59,8 +62,6 @@ const enUS: typeof zhCN = {
     pwdTip: 'Other signed-in sessions become invalid on success; this page stays signed in',
     confirmChange: 'Confirm change',
     nicknameRequired: 'Nickname is required',
-    phoneInvalid: 'Invalid phone number',
-    emailInvalid: 'Invalid email address',
     updated: 'Profile updated',
     pwdChanged: 'Password changed',
   },

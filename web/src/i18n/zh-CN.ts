@@ -39,6 +39,9 @@ export default {
     unlockTitle: '解锁确认',
     unlocked: '已解锁',
     confirmDeleteName: '确定删除「{name}」？',
+    phonePh: '大陆 11 位，国际加 + 国家码',
+    phoneInvalid: '手机号格式不正确（大陆 11 位或 + 国家码）',
+    emailInvalid: '邮箱格式不正确',
   },
   layout: {
     console: '控制台',
@@ -59,8 +62,6 @@ export default {
     pwdTip: '修改成功后其他已登录会话全部失效，当前页面自动续期',
     confirmChange: '确认修改',
     nicknameRequired: '昵称不能为空',
-    phoneInvalid: '手机号格式不正确',
-    emailInvalid: '邮箱格式不正确',
     updated: '个人信息已更新',
     pwdChanged: '密码已修改',
   },

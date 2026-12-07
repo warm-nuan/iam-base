@@ -52,16 +52,20 @@
 
     <!-- 新增/编辑 -->
     <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? t('user.create') : t('user.editTitle')" width="500px">
-      <el-form :model="dialog.form" label-width="80px">
-        <el-form-item :label="t('common.username')" required>
+      <el-form ref="dialogFormRef" :model="dialog.form" :rules="formRules" label-width="80px">
+        <el-form-item :label="t('common.username')" prop="username" required>
           <el-input v-model="dialog.form.username" :disabled="!dialog.isCreate" />
         </el-form-item>
-        <el-form-item v-if="dialog.isCreate" :label="t('common.password')" required>
+        <el-form-item v-if="dialog.isCreate" :label="t('common.password')" prop="password" required>
           <el-input v-model="dialog.form.password" type="password" show-password :placeholder="t('user.pwdPh')" />
         </el-form-item>
-        <el-form-item :label="t('common.nickname')"><el-input v-model="dialog.form.nickname" /></el-form-item>
-        <el-form-item :label="t('common.phone')"><el-input v-model="dialog.form.phone" /></el-form-item>
-        <el-form-item :label="t('common.email')"><el-input v-model="dialog.form.email" /></el-form-item>
+        <el-form-item :label="t('common.nickname')"><el-input v-model="dialog.form.nickname" maxlength="64" /></el-form-item>
+        <el-form-item :label="t('common.phone')" prop="phone">
+          <el-input v-model="dialog.form.phone" maxlength="32" :placeholder="t('common.phonePh')" />
+        </el-form-item>
+        <el-form-item :label="t('common.email')" prop="email">
+          <el-input v-model="dialog.form.email" maxlength="128" />
+        </el-form-item>
         <el-form-item v-if="dialog.isCreate" :label="t('common.role')">
           <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
             <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
@@ -100,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
@@ -113,6 +117,14 @@ const rows = ref<any[]>([])
 const total = ref(0)
 const allRoles = ref<any[]>([])
 const query = reactive({ page: 1, size: 10, keyword: '', status: undefined as number | undefined })
+
+const dialogFormRef = ref()
+
+/* 手机号 / 邮箱选填，填了才校验格式；手机号与后端 Formats.PHONE 同构（大陆 11 位，或 + 国家码国际格式） */
+const formRules = computed(() => ({
+  phone: [{ pattern: /^(1[3-9]\d{9}|\+[1-9]\d{6,14})$/, message: t('common.phoneInvalid'), trigger: 'blur' }],
+  email: [{ type: 'email', message: t('common.emailInvalid'), trigger: ['blur', 'change'] }],
+}))
 
 const dialog = reactive({
   visible: false,
@@ -150,6 +162,11 @@ function openEdit(row: any) {
 }
 
 async function save() {
+  try {
+    await dialogFormRef.value?.validate()
+  } catch {
+    return
+  }
   if (dialog.isCreate) {
     await userApi.create(dialog.form)
   } else {

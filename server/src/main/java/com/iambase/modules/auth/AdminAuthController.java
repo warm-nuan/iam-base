@@ -2,6 +2,7 @@ package com.iambase.modules.auth;
 
 import com.iambase.common.BizException;
 import com.iambase.common.ClientIps;
+import com.iambase.common.Formats;
 import com.iambase.common.R;
 import com.iambase.common.StrongPassword;
 import com.iambase.modules.audit.AuditLog;
@@ -102,10 +103,8 @@ public class AdminAuthController {
     // ────────────────────────── 个人信息自维护 ──────────────────────────
 
     public record ProfileReq(@Size(max = 64, message = "昵称最长64字符") String nickname,
-                             @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
-                                     message = "邮箱格式不正确") String email,
-                             @Pattern(regexp = "^$|^1[3-9]\\d{9}$",
-                                     message = "手机号格式不正确") String phone) {}
+                             @Pattern(regexp = Formats.EMAIL, message = "邮箱格式不正确") String email,
+                             @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone) {}
 
     @PutMapping("/profile")
     @AuditLog(module = "个人信息", action = "修改个人信息")

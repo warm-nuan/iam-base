@@ -17,7 +17,7 @@
             <el-input v-model="infoForm.nickname" maxlength="64" :placeholder="t('profile.nicknamePh')" />
           </el-form-item>
           <el-form-item :label="t('common.phone')" prop="phone">
-            <el-input v-model="infoForm.phone" maxlength="32" :placeholder="t('profile.optionalPh')" />
+            <el-input v-model="infoForm.phone" maxlength="32" :placeholder="t('common.phonePh')" />
           </el-form-item>
           <el-form-item :label="t('common.email')" prop="email">
             <el-input v-model="infoForm.email" maxlength="128" :placeholder="t('profile.optionalPh')" />
@@ -62,11 +62,11 @@ const infoFormRef = ref()
 
 const infoForm = reactive({ nickname: '', phone: '', email: '' })
 
-/* 手机号 / 邮箱选填，填了才校验格式（与后端 ProfileReq 的正则一致） */
+/* 手机号 / 邮箱选填，填了才校验格式（与后端 Formats 同构：大陆 11 位，或 + 国家码国际格式） */
 const infoRules = computed(() => ({
   nickname: [{ required: true, message: t('profile.nicknameRequired'), trigger: 'blur' }],
-  phone: [{ pattern: /^1[3-9]\d{9}$/, message: t('profile.phoneInvalid'), trigger: 'blur' }],
-  email: [{ type: 'email', message: t('profile.emailInvalid'), trigger: ['blur', 'change'] }],
+  phone: [{ pattern: /^(1[3-9]\d{9}|\+[1-9]\d{6,14})$/, message: t('common.phoneInvalid'), trigger: 'blur' }],
+  email: [{ type: 'email', message: t('common.emailInvalid'), trigger: ['blur', 'change'] }],
 }))
 
 watch(visible, (v) => {

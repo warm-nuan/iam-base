@@ -1,6 +1,7 @@
 package com.iambase.modules.system.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.iambase.common.Formats;
 import com.iambase.common.PageResult;
 import com.iambase.common.R;
 import com.iambase.common.StrongPassword;
@@ -40,7 +41,9 @@ public class SysUserController {
     public record CreateReq(@NotBlank @Pattern(regexp = "^[a-zA-Z0-9_]{3,32}$", message = "3-32位字母数字下划线")
                             String username,
                             @NotBlank @StrongPassword String password,
-                            String nickname, String email, String phone,
+                            String nickname,
+                            @Pattern(regexp = Formats.EMAIL, message = "邮箱格式不正确") String email,
+                            @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone,
                             List<Long> roleIds) {}
 
     @PostMapping
@@ -52,8 +55,10 @@ public class SysUserController {
         return R.ok();
     }
 
-    public record UpdateReq(@NotNull Long id, String nickname, String email,
-                            String phone, Integer status) {}
+    public record UpdateReq(@NotNull Long id, String nickname,
+                            @Pattern(regexp = Formats.EMAIL, message = "邮箱格式不正确") String email,
+                            @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone,
+                            Integer status) {}
 
     @PutMapping
     @RequiresPermission("user:update")
