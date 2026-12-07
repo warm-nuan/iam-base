@@ -67,8 +67,7 @@ public class LoginGuardService {
         if (until != null) {
             LocalDateTime now = LocalDateTime.now();
             if (until.isAfter(now)) {
-                throw new BizException(ApiCodes.ACCOUNT_LOCKED,
-                        lockedMessage(Duration.between(now, until), until));
+                throw lockedMessage(now, until);
             }
             guardMapper.deleteById(guardKey);
             return 0;
@@ -82,15 +81,18 @@ public class LoginGuardService {
         SysLoginGuard guard = guardMapper.selectById(guardKey);
         int count = guard == null || guard.getFailCount() == null ? 0 : guard.getFailCount();
         int max = props.getLogin().getMaxFailAttempts();
+        long[] lock = lockValue();
         if (count >= max) {
             LocalDateTime until = LocalDateTime.now().plus(props.getLogin().getLockDuration());
             guardMapper.lock(guardKey, until);
             return new BizException(ApiCodes.ACCOUNT_LOCKED,
                     "密码连续错误 " + max + " 次，账号已锁定 " + lockText()
-                            + "，到期自动解锁，也可联系管理员提前解锁");
+                            + "，到期自动解锁，也可联系管理员提前解锁",
+                    "login.locked", max, lock[0], lock[1]);
         }
         return new BizException("账号或密码错误，已连续失败 " + count + "/" + max
-                + " 次，连续失败 " + max + " 次将锁定账号 " + lockText());
+                + " 次，连续失败 " + max + " 次将锁定账号 " + lockText(),
+                "login.badCredentials", count, max, lock[0], lock[1]);
     }
 
     /** 登录成功 / 管理端解锁 / 重置密码后清空计数 */
@@ -98,13 +100,23 @@ public class LoginGuardService {
         guardMapper.deleteById(guardKey);
     }
 
-    private String lockedMessage(Duration remaining, LocalDateTime until) {
+    /** 锁定中的提示（中文兜底文案 + 词条参数：剩余时长与自动解锁时刻） */
+    private BizException lockedMessage(LocalDateTime now, LocalDateTime until) {
+        Duration remaining = Duration.between(now, until);
         long hours = remaining.toHours();
-        long minutes = remaining.toMinutesPart();
-        String left = hours > 0 ? hours + " 小时 " + minutes + " 分钟" : (minutes + 1) + " 分钟";
+        long minutes = hours > 0 ? remaining.toMinutesPart() : remaining.toMinutesPart() + 1;
         String day = until.toLocalDate().isAfter(LocalDate.now()) ? "明日 " : "";
-        return "密码错误次数过多，账号已锁定，剩余 " + left + "（" + day + until.format(TIME)
-                + " 自动解锁）";
+        return new BizException(ApiCodes.ACCOUNT_LOCKED,
+                "密码错误次数过多，账号已锁定，剩余 " + (hours > 0 ? hours + " 小时 " + minutes + " 分钟" : minutes + " 分钟")
+                        + "（" + day + until.format(TIME) + " 自动解锁）",
+                "login.lockedRemaining", hours, minutes, until.format(TIME),
+                until.toLocalDate().isAfter(LocalDate.now()) ? 1 : 0);
+    }
+
+    /** 锁定时长词条参数：{小时数, 分钟数}，二者恰一个非零（单位由 choice 分支选择） */
+    private long[] lockValue() {
+        Duration d = props.getLogin().getLockDuration();
+        return d.toHours() >= 1 ? new long[]{d.toHours(), 0} : new long[]{0, Math.max(1, d.toMinutes())};
     }
 
     private String lockText() {

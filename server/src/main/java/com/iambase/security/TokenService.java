@@ -85,29 +85,29 @@ public class TokenService {
         try {
             jwt = SignedJWT.parse(token);
         } catch (Exception e) {
-            throw new BizException(401, "token 格式错误");
+            throw new BizException(401, "token 格式错误", "token.malformed");
         }
         Domain actual = Domain.fromKid(jwt.getHeader().getKeyID());
         if (actual == null) {
-            throw new BizException(401, "token 无效");
+            throw new BizException(401, "token 无效", "token.invalid");
         }
         if (expected != null && actual != expected) {
-            throw new BizException(401, "token 身份域不匹配");
+            throw new BizException(401, "token 身份域不匹配", "token.domainMismatch");
         }
         try {
             if (!jwt.verify(new RSASSAVerifier(keyManager.key(actual)))) {
-                throw new BizException(401, "token 签名校验失败");
+                throw new BizException(401, "token 签名校验失败", "token.badSignature");
             }
             JWTClaimsSet claims = jwt.getJWTClaimsSet();
             if (new Date().after(claims.getExpirationTime())) {
-                throw new BizException(401, "token 已过期");
+                throw new BizException(401, "token 已过期", "token.expired");
             }
             Integer ver = claims.getIntegerClaim("ver");
             return new AccessPrincipal(Long.parseLong(claims.getSubject()), actual, ver);
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
-            throw new BizException(401, "token 校验失败");
+            throw new BizException(401, "token 校验失败", "token.verifyFailed");
         }
     }
 
@@ -133,14 +133,14 @@ public class TokenService {
                 Wrappers.<SysRefreshToken>lambdaQuery()
                         .eq(SysRefreshToken::getTokenHash, sha256(raw)));
         if (entity == null) {
-            throw new BizException(401, "refresh token 无效");
+            throw new BizException(401, "refresh token 无效", "refresh.invalid");
         }
         if (!entity.getDomain().equalsIgnoreCase(expected.name())) {
-            throw new BizException(401, "refresh token 身份域不匹配");
+            throw new BizException(401, "refresh token 身份域不匹配", "refresh.domainMismatch");
         }
         refreshTokenMapper.deleteById(entity.getId());
         if (entity.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new BizException(401, "refresh token 已过期，请重新登录");
+            throw new BizException(401, "refresh token 已过期，请重新登录", "refresh.expired");
         }
         return entity.getUserId();
     }

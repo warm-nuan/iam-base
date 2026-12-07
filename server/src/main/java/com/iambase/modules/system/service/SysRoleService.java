@@ -46,7 +46,7 @@ public class SysRoleService {
         Long count = roleMapper.selectCount(
                 Wrappers.<SysRole>lambdaQuery().eq(SysRole::getCode, code));
         if (count != null && count > 0) {
-            throw new BizException("角色编码已存在");
+            throw new BizException("角色编码已存在", "role.duplicateCode");
         }
         SysRole role = new SysRole();
         role.setCode(code);
@@ -61,7 +61,7 @@ public class SysRoleService {
     public void update(Long id, String name, Integer sort, Integer status, String remark) {
         SysRole role = requireRole(id);
         if ("super_admin".equals(role.getCode())) {
-            throw new BizException("内置超级管理员角色不允许修改");
+            throw new BizException("内置超级管理员角色不允许修改", "role.superNoUpdate");
         }
         if (name != null) role.setName(name);
         if (sort != null) role.setSort(sort);
@@ -74,12 +74,12 @@ public class SysRoleService {
     public void delete(Long id) {
         SysRole role = requireRole(id);
         if ("super_admin".equals(role.getCode())) {
-            throw new BizException("内置超级管理员角色不允许删除");
+            throw new BizException("内置超级管理员角色不允许删除", "role.superNoDelete");
         }
         Long bound = userRoleMapper.selectCount(
                 Wrappers.<SysUserRole>lambdaQuery().eq(SysUserRole::getRoleId, id));
         if (bound != null && bound > 0) {
-            throw new BizException("角色已分配给用户，请先解除分配");
+            throw new BizException("角色已分配给用户，请先解除分配", "role.assignedToUsers");
         }
         roleMapper.deleteById(id);
         roleMenuMapper.delete(Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getRoleId, id));
@@ -103,7 +103,7 @@ public class SysRoleService {
     private SysRole requireRole(Long id) {
         SysRole role = roleMapper.selectById(id);
         if (role == null) {
-            throw new BizException("角色不存在");
+            throw new BizException("角色不存在", "role.notFound");
         }
         return role;
     }

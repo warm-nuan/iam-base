@@ -2,6 +2,7 @@ package com.iambase.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iambase.common.BizException;
+import com.iambase.common.Messages;
 import com.iambase.common.R;
 import com.iambase.modules.member.entity.MemberUser;
 import com.iambase.modules.member.mapper.MemberUserMapper;
@@ -31,17 +32,20 @@ public class AuthInterceptor implements HandlerInterceptor {
     private final SysUserMapper sysUserMapper;
     private final MemberUserMapper memberUserMapper;
     private final ObjectMapper objectMapper;
+    private final Messages messages;
 
     public AuthInterceptor(TokenService tokenService,
                            PermissionService permissionService,
                            SysUserMapper sysUserMapper,
                            MemberUserMapper memberUserMapper,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           Messages messages) {
         this.tokenService = tokenService;
         this.permissionService = permissionService;
         this.sysUserMapper = sysUserMapper;
         this.memberUserMapper = memberUserMapper;
         this.objectMapper = objectMapper;
+        this.messages = messages;
     }
 
     @Override
@@ -57,27 +61,27 @@ public class AuthInterceptor implements HandlerInterceptor {
         Domain domain = request.getRequestURI().startsWith("/api/admin") ? Domain.ADMIN : Domain.MEMBER;
         String auth = request.getHeader("Authorization");
         if (auth == null || !auth.startsWith("Bearer ")) {
-            return deny(response, 401, "未登录");
+            return deny(response, new BizException(401, "未登录", "auth.unauthenticated"));
         }
 
         TokenService.AccessPrincipal principal;
         try {
             principal = tokenService.verifyAccessToken(auth.substring(7), domain);
         } catch (BizException e) {
-            return deny(response, 401, e.getMessage());
+            return deny(response, e);
         }
 
         if (principal.domain() == Domain.ADMIN) {
             SysUser user = sysUserMapper.selectById(principal.userId());
             if (user == null) {
-                return deny(response, 401, "用户不存在");
+                return deny(response, new BizException(401, "用户不存在", "auth.userMissing"));
             }
             if (user.getStatus() == null || user.getStatus() != 1) {
-                return deny(response, 401, "账号已被禁用");
+                return deny(response, new BizException(401, "账号已被禁用", "auth.disabled"));
             }
             if (principal.ver() == null || user.getTokenVersion() == null
                     || user.getTokenVersion() != principal.ver()) {
-                return deny(response, 401, "登录状态已失效，请重新登录");
+                return deny(response, new BizException(401, "登录状态已失效，请重新登录", "auth.sessionStale"));
             }
             Set<String> perms = permissionService.permsOf(user.getId());
             AuthContext.set(new AuthContext.Principal(user.getId(), user.getUsername(), Domain.ADMIN, perms));
@@ -87,12 +91,13 @@ public class AuthInterceptor implements HandlerInterceptor {
                 required = handlerMethod.getBeanType().getAnnotation(RequiresPermission.class);
             }
             if (required != null && !perms.contains("*") && !perms.contains(required.value())) {
-                return deny(response, 403, "无权限: " + required.value());
+                return deny(response, new BizException(403, "无权限: " + required.value(),
+                        "auth.noPermission", required.value()));
             }
         } else {
             MemberUser member = memberUserMapper.selectById(principal.userId());
             if (member == null || member.getStatus() == null || member.getStatus() != 1) {
-                return deny(response, 401, "账号不可用");
+                return deny(response, new BizException(401, "账号不可用", "auth.memberUnavailable"));
             }
             AuthContext.set(new AuthContext.Principal(member.getId(), member.getNickname(), Domain.MEMBER, Set.of()));
         }
@@ -105,10 +110,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         AuthContext.clear();
     }
 
-    private boolean deny(HttpServletResponse response, int code, String msg) throws Exception {
-        response.setStatus(code);
+    /** 统一出口：带词条 key 的按请求语言输出（Accept-Language），否则中文兜底 */
+    private boolean deny(HttpServletResponse response, BizException e) throws Exception {
+        response.setStatus(e.getCode());
         response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write(objectMapper.writeValueAsString(R.fail(code, msg)));
+        response.getWriter().write(objectMapper.writeValueAsString(
+                R.fail(e.getCode(), messages.resolve(e))));
         return false;
     }
 }

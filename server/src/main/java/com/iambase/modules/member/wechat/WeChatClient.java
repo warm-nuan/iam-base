@@ -27,7 +27,7 @@ public class WeChatClient {
     public Session code2session(String code) {
         IamProperties.Wechat cfg = props.getWechat();
         if (cfg.getAppid().isBlank() || cfg.getSecret().isBlank()) {
-            throw new BizException("未配置微信登录（iam.wechat.appid / secret）");
+            throw new BizException("未配置微信登录（iam.wechat.appid / secret）", "wechat.notConfigured");
         }
         String url = UriComponentsBuilder
                 .fromUriString("https://api.weixin.qq.com/sns/jscode2session")
@@ -40,18 +40,18 @@ public class WeChatClient {
         try {
             body = restClient.get().uri(url).retrieve().body(Map.class);
         } catch (Exception e) {
-            throw new BizException("微信接口调用失败: " + e.getMessage());
+            throw new BizException("微信接口调用失败: " + e.getMessage(), "wechat.apiError", e.getMessage());
         }
         if (body == null) {
-            throw new BizException("微信接口无响应");
+            throw new BizException("微信接口无响应", "wechat.noResponse");
         }
         Integer errcode = (Integer) body.get("errcode");
         if (errcode != null && errcode != 0) {
-            throw new BizException("微信登录失败: " + body.get("errmsg"));
+            throw new BizException("微信登录失败: " + body.get("errmsg"), "wechat.loginFailed", String.valueOf(body.get("errmsg")));
         }
         String openid = (String) body.get("openid");
         if (openid == null || openid.isBlank()) {
-            throw new BizException("微信登录失败: 未返回 openid");
+            throw new BizException("微信登录失败: 未返回 openid", "wechat.noOpenid");
         }
         return new Session(openid, (String) body.get("unionid"));
     }

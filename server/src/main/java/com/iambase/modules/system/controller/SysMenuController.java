@@ -62,7 +62,7 @@ public class SysMenuController {
     @AuditLog(module = "菜单管理", action = "更新菜单")
     public R<Void> update(@Valid @RequestBody MenuReq req) {
         if (req.id() == null) {
-            throw new com.iambase.common.BizException("更新菜单必须携带 id");
+            throw new com.iambase.common.BizException("更新菜单必须携带 id", "menu.updateNeedsId");
         }
         menuService.update(toEntity(req));
         return R.ok();

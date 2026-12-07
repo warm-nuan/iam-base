@@ -55,17 +55,17 @@ public class SlideCaptchaService {
     public void verify(Attempt attempt) {
         if (attempt == null || attempt.captchaId() == null || attempt.captchaId().isBlank()
                 || attempt.offset() == null) {
-            throw new BizException(ApiCodes.CAPTCHA_REQUIRED, "请拖动滑块完成图形验证");
+            throw new BizException(ApiCodes.CAPTCHA_REQUIRED, "请拖动滑块完成图形验证", "captcha.required");
         }
         Entry entry = store.remove(attempt.captchaId());
         if (entry == null || System.currentTimeMillis() > entry.expireAt()) {
-            throw new BizException(ApiCodes.CAPTCHA_INVALID, "滑块验证已过期，请重新完成");
+            throw new BizException(ApiCodes.CAPTCHA_INVALID, "滑块验证已过期，请重新完成", "captcha.expired");
         }
         Integer offset = attempt.offset();
         Long cost = attempt.costMillis();
         if (cost == null || cost < MIN_DRAG_MS || cost > MAX_DRAG_MS
                 || Math.abs(offset - entry.targetX()) > TOLERANCE_PX) {
-            throw new BizException(ApiCodes.CAPTCHA_INVALID, "滑块验证未通过，请重新拖动");
+            throw new BizException(ApiCodes.CAPTCHA_INVALID, "滑块验证未通过，请重新拖动", "captcha.invalid");
         }
     }
 
@@ -85,7 +85,7 @@ public class SlideCaptchaService {
                 hits.pollFirst();
             }
             if (hits.size() >= IP_MAX_PER_WINDOW) {
-                throw new BizException(429, "请求过于频繁，请稍后再试");
+                throw new BizException(429, "请求过于频繁，请稍后再试", "captcha.throttled");
             }
             hits.addLast(now);
         }

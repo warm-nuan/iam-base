@@ -69,10 +69,10 @@ public class MemberAuthService {
     public MemberTokens register(String phone, String password, String nickname,
                                  String ip, String userAgent) {
         if (!PHONE.matcher(phone).matches()) {
-            throw new BizException("手机号格式不正确");
+            throw new BizException("手机号格式不正确", "member.invalidPhone");
         }
         if (findAuth("phone", phone) != null) {
-            throw new BizException("该手机号已注册");
+            throw new BizException("该手机号已注册", "member.phoneRegistered");
         }
         MemberUser member = newMember(
                 nickname == null || nickname.isBlank()
@@ -122,7 +122,7 @@ public class MemberAuthService {
         MemberAuth auth = findAuth("phone", phone);
         if (auth == null) {
             failLog("phone", phone, ip, userAgent, "该手机号未注册");
-            throw new BizException("该手机号未注册");
+            throw new BizException("该手机号未注册", "member.phoneUnregistered");
         }
         // 短信验证成功即证明身份归属，顺带清空该手机号的密码失败计数
         loginGuard.clear(LoginGuardService.memberKey(phone));
@@ -135,7 +135,7 @@ public class MemberAuthService {
         if (auth == null) {
             if (!props.getWechat().isAutoRegister()) {
                 failLog("wechat", session.openid(), ip, userAgent, "微信未绑定会员");
-                throw new BizException("该微信未绑定会员账号");
+                throw new BizException("该微信未绑定会员账号", "member.wechatUnbound");
             }
             MemberUser member = newMember("微信用户" + randomSuffix(), ip);
             memberUserMapper.insert(member);
@@ -155,7 +155,7 @@ public class MemberAuthService {
         long memberId = tokenService.consumeRefreshToken(rawRefreshToken, Domain.MEMBER);
         MemberUser member = memberUserMapper.selectById(memberId);
         if (member == null || member.getStatus() == null || member.getStatus() != 1) {
-            throw new BizException(401, "账号不可用");
+            throw new BizException(401, "账号不可用", "auth.memberUnavailable");
         }
         return new MemberTokens(
                 tokenService.issueAccessToken(Domain.MEMBER, member.getId(),
@@ -171,7 +171,7 @@ public class MemberAuthService {
     public MemberUser requireMember(long id) {
         MemberUser member = memberUserMapper.selectById(id);
         if (member == null) {
-            throw new BizException("会员不存在");
+            throw new BizException("会员不存在", "member.notFound");
         }
         return member;
     }
@@ -188,11 +188,11 @@ public class MemberAuthService {
         MemberUser member = memberUserMapper.selectById(auth.getMemberId());
         if (member == null) {
             failLog(identityType, identifier, ip, userAgent, "会员不存在");
-            throw new BizException("账号不存在");
+            throw new BizException("账号不存在", "auth.userMissing");
         }
         if (member.getStatus() == null || member.getStatus() != 1) {
             failLog(identityType, identifier, ip, userAgent, "账号已被禁用");
-            throw new BizException("账号已被禁用");
+            throw new BizException("账号已被禁用", "auth.disabled");
         }
         return issue(member, identityType, identifier, ip, userAgent);
     }

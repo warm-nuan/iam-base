@@ -35,7 +35,7 @@ public class SmsCodeService {
         long now = System.currentTimeMillis();
         Entry existing = store.get(phone);
         if (existing != null && now - existing.sentAt() < RESEND_INTERVAL_MS) {
-            throw new BizException(429, "发送过于频繁，请稍后再试");
+            throw new BizException(429, "发送过于频繁，请稍后再试", "sms.throttled");
         }
         String code = String.format("%06d", random.nextInt(1_000_000));
         store.put(phone, new Entry(code, now + TTL_MS, now));
@@ -49,7 +49,7 @@ public class SmsCodeService {
         if (entry == null
                 || System.currentTimeMillis() > entry.expireAt()
                 || !entry.code().equals(code)) {
-            throw new BizException("验证码错误或已过期");
+            throw new BizException("验证码错误或已过期", "sms.codeInvalid");
         }
     }
 }

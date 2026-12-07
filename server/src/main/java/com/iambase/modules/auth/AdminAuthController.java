@@ -66,7 +66,7 @@ public class AdminAuthController {
         long userId = tokenService.consumeRefreshToken(req.refreshToken(), Domain.ADMIN);
         SysUser user = userService.requireUser(userId);
         if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new BizException(401, "账号已被禁用");
+            throw new BizException(401, "账号已被禁用", "auth.disabled");
         }
         return R.ok(issue(user));
     }

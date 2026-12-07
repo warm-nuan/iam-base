@@ -21,7 +21,7 @@ Designed for admin consoles of all kinds: enterprise back offices, ERP, game / m
 **Admin domain (B-end RBAC)**
 - Users, roles, menus (directory / page / button) and permission points management
 - Dynamic menu routing plus `v-perm` button-level permission on the frontend
-- Bilingual console (简体中文 / English) via vue-i18n — pages, dialogs, messages and sidebar menu names all switch; language switcher in the top bar and on the login page, choice remembered per browser
+- Bilingual (简体中文 / English): the console via vue-i18n — pages, dialogs, messages and sidebar menu names all switch, language switcher in the top bar and on the login page, choice remembered per browser; backend business messages resolve from `messages*.properties` per the request's `Accept-Language`, so API consumers get localized prompts too
 - Password reset revokes sessions; disabling an account takes effect immediately (token versioning)
 - Self-service profile & password change from the top-right user menu (old password required; other sessions are revoked, the current one is re-issued seamlessly; contact fields format-validated)
 - Forced password change: login while still on the default password (`iam.login.default-password`) or on an admin-issued initial password (creation / admin reset) returns `mustChangePassword=true` and shows an unclosable dialog until the user sets their own password

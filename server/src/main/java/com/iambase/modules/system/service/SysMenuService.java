@@ -87,7 +87,7 @@ public class SysMenuService {
             requireMenu(menu.getParentId());
         }
         if (menu.getMenuType() != null && menu.getMenuType() == 2 && isBlank(menu.getPath())) {
-            throw new BizException("菜单类型必须填写路由地址");
+            throw new BizException("菜单类型必须填写路由地址", "menu.pathRequired");
         }
         menuMapper.insert(menu);
     }
@@ -96,7 +96,7 @@ public class SysMenuService {
     public void update(SysMenu menu) {
         requireMenu(menu.getId());
         if (menu.getId().equals(menu.getParentId())) {
-            throw new BizException("上级菜单不能是自己");
+            throw new BizException("上级菜单不能是自己", "menu.selfParent");
         }
         menuMapper.updateById(menu);
     }
@@ -107,7 +107,7 @@ public class SysMenuService {
         Long children = menuMapper.selectCount(
                 Wrappers.<SysMenu>lambdaQuery().eq(SysMenu::getParentId, id));
         if (children != null && children > 0) {
-            throw new BizException("存在子菜单，请先删除子菜单");
+            throw new BizException("存在子菜单，请先删除子菜单", "menu.hasChildren");
         }
         menuMapper.deleteById(id);
         roleMenuMapper.delete(Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getMenuId, id));
@@ -115,7 +115,7 @@ public class SysMenuService {
 
     private void requireMenu(Long id) {
         if (menuMapper.selectById(id) == null) {
-            throw new BizException("菜单不存在");
+            throw new BizException("菜单不存在", "menu.notFound");
         }
     }
 

@@ -18,6 +18,12 @@ spring:
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
+  # 业务消息国际化：词条在 messages*.properties，按请求 Accept-Language 解析；
+  # fallback-to-system-locale=false + web.locale=zh-CN → 无头/未知语言一律中文
+  messages:
+    fallback-to-system-locale: false
+  web:
+    locale: zh-CN
 
 # 日志双通道（对齐 eco / common-server 口径）：stdout 给 docker logs（轮转由
 # compose 的 json-file 50m×5 接管）；文件通道给出 IAM_LOG_FILE 才启用，按天

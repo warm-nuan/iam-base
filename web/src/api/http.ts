@@ -34,6 +34,9 @@ http.interceptors.request.use((config) => {
   if (t) {
     config.headers.Authorization = `Bearer ${t.accessToken}`
   }
+  // 后端按 Accept-Language 解析业务消息词条：跟随 SPA 当前语言，
+  // 而非浏览器系统语言（否则界面切到英文、后端提示仍是中文）
+  config.headers['Accept-Language'] = i18n.global.locale.value
   return config
 })
 

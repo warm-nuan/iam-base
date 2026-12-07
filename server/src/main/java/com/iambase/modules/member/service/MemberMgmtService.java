@@ -76,7 +76,7 @@ public class MemberMgmtService {
                         .in(MemberAuth::getIdentityType, List.of("phone", "email"))
                         .isNotNull(MemberAuth::getCredential));
         if (auths.isEmpty()) {
-            throw new BizException("该会员没有密码登录方式（仅第三方身份登录）");
+            throw new BizException("该会员没有密码登录方式（仅第三方身份登录）", "member.noPasswordIdentity");
         }
         String hash = passwordEncoder.encode(password);
         auths.forEach(auth -> {
@@ -106,12 +106,12 @@ public class MemberMgmtService {
         require(memberId);
         MemberAuth auth = authMapper.selectById(authId);
         if (auth == null || !auth.getMemberId().equals(memberId)) {
-            throw new BizException("身份记录不存在");
+            throw new BizException("身份记录不存在", "member.identityMissing");
         }
         Long count = authMapper.selectCount(
                 Wrappers.<MemberAuth>lambdaQuery().eq(MemberAuth::getMemberId, memberId));
         if (count != null && count <= 1) {
-            throw new BizException("至少保留一种登录方式");
+            throw new BizException("至少保留一种登录方式", "member.lastIdentity");
         }
         authMapper.deleteById(authId);
     }
@@ -126,7 +126,7 @@ public class MemberMgmtService {
     private MemberUser require(Long id) {
         MemberUser member = memberUserMapper.selectById(id);
         if (member == null) {
-            throw new BizException("会员不存在");
+            throw new BizException("会员不存在", "member.notFound");
         }
         return member;
     }

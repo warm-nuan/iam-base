@@ -62,7 +62,7 @@ public class SysUserService {
         Long count = userMapper.selectCount(
                 Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
         if (count != null && count > 0) {
-            throw new BizException("用户名已存在");
+            throw new BizException("用户名已存在", "user.duplicateUsername");
         }
         SysUser user = new SysUser();
         user.setUsername(username);
@@ -82,7 +82,7 @@ public class SysUserService {
     public void update(Long id, String nickname, String email, String phone, Integer status) {
         SysUser user = requireUser(id);
         if (id == BUILTIN_ADMIN_ID && status != null && status != 1) {
-            throw new BizException("内置管理员不允许禁用");
+            throw new BizException("内置管理员不允许禁用", "user.builtinNoDisable");
         }
         if (nickname != null) user.setNickname(nickname);
         if (email != null) user.setEmail(email);
@@ -122,10 +122,10 @@ public class SysUserService {
     @Transactional
     public void delete(Long id, Long currentUserId) {
         if (id == BUILTIN_ADMIN_ID) {
-            throw new BizException("内置管理员不允许删除");
+            throw new BizException("内置管理员不允许删除", "user.builtinNoDelete");
         }
         if (id.equals(currentUserId)) {
-            throw new BizException("不能删除当前登录账号");
+            throw new BizException("不能删除当前登录账号", "user.noDeleteSelf");
         }
         userMapper.deleteById(id);
         userRoleMapper.delete(Wrappers.<SysUserRole>lambdaQuery().eq(SysUserRole::getUserId, id));
@@ -159,7 +159,7 @@ public class SysUserService {
             throw loginGuard.onPasswordFail(guardKey);
         }
         if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new BizException("账号已被禁用");
+            throw new BizException("账号已被禁用", "auth.disabled");
         }
         loginGuard.clear(guardKey);
         return user;
@@ -237,13 +237,13 @@ public class SysUserService {
     public SysUser changeOwnPassword(Long userId, String oldPassword, String newPassword) {
         SysUser user = requireUser(userId);
         if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
-            throw new BizException("旧密码不正确");
+            throw new BizException("旧密码不正确", "user.oldPasswordWrong");
         }
         if (newPassword.equals(oldPassword)) {
-            throw new BizException("新密码不能与旧密码相同");
+            throw new BizException("新密码不能与旧密码相同", "user.sameAsOld");
         }
         if (isDefaultPassword(newPassword)) {
-            throw new BizException("新密码不能与默认密码相同");
+            throw new BizException("新密码不能与默认密码相同", "user.sameAsDefault");
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setTokenVersion(user.getTokenVersion() + 1);
@@ -258,7 +258,7 @@ public class SysUserService {
     public SysUser requireUser(Long id) {
         SysUser user = userMapper.selectById(id);
         if (user == null) {
-            throw new BizException("用户不存在");
+            throw new BizException("用户不存在", "user.notFound");
         }
         return user;
     }
