@@ -10,7 +10,7 @@
         <span class="toolbar-hint">页面组件路径对应 web/src/views/ 下的文件</span>
       </div>
 
-      <el-table :data="tree" v-loading="loading" row-key="id" default-expand-all class="iam-table">
+      <el-table :data="tree" v-loading="loading" row-key="id" :expand-row-keys="expandedKeys" class="iam-table">
         <el-table-column prop="name" label="名称" width="200" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">
@@ -104,6 +104,9 @@ import { menuApi } from '@/api/system'
 const loading = ref(false)
 const tree = ref<any[]>([])
 const dialog = reactive({ visible: false, form: {} as Record<string, any> })
+
+/** 默认只展开一级菜单（根节点），二级及以下保持折叠 */
+const expandedKeys = computed(() => tree.value.map(node => node.id))
 
 const parentOptions = computed(() => withRoot(tree.value))
 
