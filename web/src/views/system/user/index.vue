@@ -37,7 +37,7 @@
         <el-table-column :label="t('common.action')" width="300" fixed="right">
           <template #default="{ row }">
             <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
-            <el-button v-perm="'user:update'" link type="primary" @click="openRoles(row)">{{ t('user.assignRoles') }}</el-button>
+            <el-button v-if="canListRoles" v-perm="'user:update'" link type="primary" @click="openRoles(row)">{{ t('user.assignRoles') }}</el-button>
             <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">{{ t('user.resetPwd') }}</el-button>
             <el-button v-perm="'user:unlock'" link type="info" @click="unlock(row)">{{ t('user.unlock') }}</el-button>
             <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">{{ t('common.remove') }}</el-button>
@@ -66,7 +66,7 @@
         <el-form-item :label="t('common.email')" prop="email">
           <el-input v-model="dialog.form.email" maxlength="128" />
         </el-form-item>
-        <el-form-item v-if="dialog.isCreate" :label="t('common.role')">
+        <el-form-item v-if="dialog.isCreate && canListRoles" :label="t('common.role')">
           <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
             <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
@@ -109,14 +109,19 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { userApi, roleApi } from '@/api/system'
+import { useAuthStore } from '@/stores/auth'
 import AppPagination from '@/components/AppPagination.vue'
 
 const { t } = useI18n()
+const store = useAuthStore()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
 const allRoles = ref<any[]>([])
 const query = reactive({ page: 1, size: 10, keyword: '', status: undefined as number | undefined })
+
+/** 角色下拉的数据来自 /roles/all（需 role:list）：无权限就不发请求，角色相关 UI 一并隐藏 */
+const canListRoles = computed(() => store.hasPerm('role:list'))
 
 const dialogFormRef = ref()
 
@@ -231,6 +236,6 @@ async function remove(row: any) {
 
 onMounted(() => {
   load()
-  loadRoles()
+  if (canListRoles.value) loadRoles()
 })
 </script>

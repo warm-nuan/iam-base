@@ -33,7 +33,7 @@
         <el-table-column :label="t('common.action')" width="200" fixed="right">
           <template #default="{ row }">
             <el-button v-perm="'role:update'" link type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
-            <el-button v-perm="'role:assign'" link type="primary" @click="openAssign(row)">{{ t('role.assignPerms') }}</el-button>
+            <el-button v-if="canListMenus" v-perm="'role:assign'" link type="primary" @click="openAssign(row)">{{ t('role.assignPerms') }}</el-button>
             <el-button v-perm="'role:delete'" link type="danger" @click="remove(row)">{{ t('common.remove') }}</el-button>
           </template>
         </el-table-column>
@@ -80,21 +80,27 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { roleApi, menuApi } from '@/api/system'
+import { useAuthStore } from '@/stores/auth'
 import { menuLabel } from '@/i18n'
 import AppPagination from '@/components/AppPagination.vue'
 
 const { t } = useI18n()
+const store = useAuthStore()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
 const menuTree = ref<any[]>([])
 const treeRef = ref()
 const query = reactive({ page: 1, size: 10, keyword: '' })
+
+/** 权限树数据来自 /menus（需 menu:list）：无权限就不发请求，「分配权限」入口一并隐藏——
+ *  树为空时保存会把角色绑定清空，绝不能在缺数据的状态下打开该弹窗 */
+const canListMenus = computed(() => store.hasPerm('menu:list'))
 
 const dialog = reactive({
   visible: false,
@@ -179,6 +185,6 @@ async function remove(row: any) {
 
 onMounted(() => {
   load()
-  loadMenus()
+  if (canListMenus.value) loadMenus()
 })
 </script>

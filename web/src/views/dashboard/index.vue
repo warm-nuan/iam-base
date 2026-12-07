@@ -120,7 +120,7 @@ const shownPerms = computed(() =>
   expanded.value ? perms.value : perms.value.slice(0, COLLAPSED_AT),
 )
 
-/* ---------- 统计（无对应权限的接口失败时降级为 —） ---------- */
+/* ---------- 统计（按权限预判：无权限的不发请求，避免全局 403 提示风暴；失败降级为 —） ---------- */
 const userTotal = ref<number | null>(null)
 const roleTotal = ref<number | null>(null)
 const menuTotal = ref<number | null>(null)
@@ -146,12 +146,13 @@ function countTree(nodes: any[]): number {
 }
 
 onMounted(async () => {
-  const safe = (fn: () => Promise<any>) => fn().catch(() => null)
+  const safe = (perm: string, fn: () => Promise<any>) =>
+    store.hasPerm(perm) ? fn().catch(() => null) : null
   const [users, roles, menus, members] = await Promise.all([
-    safe(() => userApi.page({ page: 1, size: 1 })),
-    safe(() => roleApi.listAll()),
-    safe(() => menuApi.tree()),
-    safe(() => memberApi.page({ page: 1, size: 1 })),
+    safe('user:list', () => userApi.page({ page: 1, size: 1 })),
+    safe('role:list', () => roleApi.listAll()),
+    safe('menu:list', () => menuApi.tree()),
+    safe('member:list', () => memberApi.page({ page: 1, size: 1 })),
   ])
   userTotal.value = users ? (users as any).total : null
   roleTotal.value = roles ? (roles as any[]).length : null
