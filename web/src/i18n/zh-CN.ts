@@ -98,7 +98,6 @@ export default {
     retry: '重试',
     done: '验证完成',
     hint: '拖动滑块完成拼图',
-    loadFail: '验证码加载失败',
   },
   dashboard: {
     overline: 'DASHBOARD · 控制台',
@@ -229,7 +228,12 @@ export default {
   },
   http: {
     requestFail: '请求失败',
-    networkError: '网络错误',
+    networkError: '网络异常，请检查网络后重试',
+    offline: '网络连接已断开，请检查网络',
+    timeout: '请求超时，请稍后重试',
+    tooMany: '操作过于频繁，请稍后再试',
+    serverError: '服务暂时不可用，可能正在发布或维护，请稍后重试',
+    httpError: '请求失败（{status}），请稍后重试',
   },
   /**
    * 侧边栏 / 面包屑菜单名映射（key = sys_menu.path）。中文不配词条：

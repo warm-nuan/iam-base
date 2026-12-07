@@ -98,7 +98,6 @@ const enUS: typeof zhCN = {
     retry: 'Retry',
     done: 'Verified',
     hint: 'Drag to fit the puzzle',
-    loadFail: 'Failed to load captcha',
   },
   dashboard: {
     overline: 'DASHBOARD · CONSOLE',
@@ -229,7 +228,12 @@ const enUS: typeof zhCN = {
   },
   http: {
     requestFail: 'Request failed',
-    networkError: 'Network error',
+    networkError: 'Network error — check your connection and retry',
+    offline: 'You appear to be offline — check your connection',
+    timeout: 'Request timed out, please retry shortly',
+    tooMany: 'Too many requests, please slow down',
+    serverError: 'Service temporarily unavailable (likely deploying or under maintenance) — retry shortly',
+    httpError: 'Request failed ({status}), please retry',
   },
   /** Sidebar / breadcrumb menu labels, keyed by sys_menu.path; missing keys fall back to the DB name */
   menus: {

@@ -49,6 +49,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { captchaApi, type SlideCaptchaPayload } from '@/api/system'
+import { friendlyHttpError } from '@/api/http'
 
 const { t } = useI18n()
 
@@ -91,8 +92,9 @@ async function load() {
     challenge.value = (await captchaApi.slide()) as Challenge
     dragX.value = 0
     state.value = 'idle'
-  } catch (e: any) {
-    error.value = e?.message || t('captcha.loadFail')
+  } catch (e: unknown) {
+    // 统一错误文案：发布/断网时不再透出 axios 原始报错
+    error.value = friendlyHttpError(e)
   } finally {
     loading.value = false
   }

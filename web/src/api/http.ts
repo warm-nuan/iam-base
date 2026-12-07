@@ -2,6 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { i18n } from '@/i18n'
+import { classifyHttpError } from './httpError'
 
 const STORAGE_KEY = 'iam_admin_token'
 
@@ -71,6 +72,21 @@ function gotoLogin() {
   }
 }
 
+/** 网络/HTTP 层错误 → 统一的用户可读文案（发布、断网等不再透出接口名/原始报错） */
+export function friendlyHttpError(err: unknown): string {
+  const r = classifyHttpError(err)
+  return 'msg' in r ? r.msg : i18n.global.t(r.key, (r.params ?? {}) as Record<string, never>)
+}
+
+/* 发布/断网期间往往多个请求同时失败：同一文案 3 秒内只弹一次，避免提示风暴 */
+let lastErrorToast = { msg: '', at: 0 }
+function toastHttpError(msg: string) {
+  const now = Date.now()
+  if (msg === lastErrorToast.msg && now - lastErrorToast.at < 3000) return
+  lastErrorToast = { msg, at: now }
+  ElMessage.error(msg)
+}
+
 http.interceptors.response.use(
   async (res) => {
     const body = res.data
@@ -101,7 +117,8 @@ http.interceptors.response.use(
       }
       gotoLogin()
     } else {
-      ElMessage.error(err.response?.data?.msg || err.message || i18n.global.t('http.networkError'))
+      // 统一封装：按状态码/错误类型归类翻译，不透出 axios 原始 message
+      toastHttpError(friendlyHttpError(err))
     }
     return Promise.reject(err)
   },
