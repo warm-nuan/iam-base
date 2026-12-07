@@ -44,7 +44,6 @@
         </div>
 
         <div class="topbar-right">
-          <span class="clock mono" :title="dateText">{{ clock }}</span>
           <LangSwitch />
           <button class="ghost-btn" :title="t('layout.fullscreen')" @click="toggleFullscreen">
             <el-icon :size="16"><FullScreen /></el-icon>
@@ -97,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -113,7 +112,7 @@ import { menuLabel } from '@/i18n'
 const route = useRoute()
 const router = useRouter()
 const store = useAuthStore()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 /** 「个人信息」弹窗 */
 const profileVisible = ref(false)
@@ -166,16 +165,6 @@ const crumbs = computed(() => {
   return chain
 })
 
-/** 顶栏时钟（时间格式与日期提示语跟随当前语言） */
-const now = ref(new Date())
-let timer: number | undefined
-const clock = computed(() =>
-  now.value.toLocaleTimeString(locale.value, { hour12: false }),
-)
-const dateText = computed(() =>
-  now.value.toLocaleDateString(locale.value, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }),
-)
-
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen()
   else document.documentElement.requestFullscreen()
@@ -202,11 +191,6 @@ async function onCommand(cmd: string) {
 
 onMounted(() => {
   mainEl = document.querySelector('.iam-main')
-  timer = window.setInterval(() => (now.value = new Date()), 1000)
-})
-
-onUnmounted(() => {
-  if (timer) window.clearInterval(timer)
 })
 </script>
 
@@ -338,16 +322,6 @@ onUnmounted(() => {
   font-size: 12px;
 }
 
-.clock {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.8);
-  letter-spacing: 0.08em;
-  padding: 4px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.08);
-}
-
 /* ---------- 用户区 ---------- */
 .user-chip {
   display: flex;
@@ -429,10 +403,6 @@ onUnmounted(() => {
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
-  .clock {
-    display: none;
-  }
-
   .iam-main {
     padding: 14px;
   }
