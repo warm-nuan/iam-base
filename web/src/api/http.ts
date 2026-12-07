@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
+import { i18n } from '@/i18n'
 
 const STORAGE_KEY = 'iam_admin_token'
 
@@ -84,9 +85,9 @@ http.interceptors.response.use(
       gotoLogin()
       return Promise.reject(new Error(body.msg))
     }
-    ElMessage.error(body.msg || '请求失败')
+    ElMessage.error(body.msg || i18n.global.t('http.requestFail'))
     // 业务错误：把 code 挂到 Error 上，调用方可按 code 分支（如 4001 需要滑块验证）
-    const error = new Error(body.msg || '请求失败') as Error & { code?: number }
+    const error = new Error(body.msg || i18n.global.t('http.requestFail')) as Error & { code?: number }
     error.code = body.code
     return Promise.reject(error)
   },
@@ -100,7 +101,7 @@ http.interceptors.response.use(
       }
       gotoLogin()
     } else {
-      ElMessage.error(err.response?.data?.msg || err.message || '网络错误')
+      ElMessage.error(err.response?.data?.msg || err.message || i18n.global.t('http.networkError'))
     }
     return Promise.reject(err)
   },

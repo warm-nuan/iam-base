@@ -28,6 +28,9 @@ public class IamProperties {
 
         /** 连续密码错误达到该次数后，登录需先通过滑块验证码；0 = 每次登录都要 */
         private int captchaAfterFailures = 1;
+
+        /** 初始默认密码：仍以此密码登录的账号会收到 mustChangePassword=true，前端强制改密；置空关闭该策略 */
+        private String defaultPassword = "123456";
     }
 
     @Data

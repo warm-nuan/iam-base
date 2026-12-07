@@ -3,6 +3,8 @@ package com.iambase.modules.auth;
 import com.iambase.common.BizException;
 import com.iambase.common.ClientIps;
 import com.iambase.common.R;
+import com.iambase.common.StrongPassword;
+import com.iambase.modules.audit.AuditLog;
 import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.service.SysMenuService;
@@ -13,6 +15,8 @@ import com.iambase.security.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -43,12 +47,17 @@ public class AdminAuthController {
     public record RefreshReq(@NotBlank String refreshToken) {}
     public record TokenPair(String accessToken, String refreshToken) {}
 
+    /** 登录仍使用默认密码时置 true，前端弹不可关闭的强制改密窗 */
+    public record LoginResult(String accessToken, String refreshToken, boolean mustChangePassword) {}
+
     @PostMapping("/login")
-    public R<TokenPair> login(@Valid @RequestBody LoginReq req, HttpServletRequest request) {
+    public R<LoginResult> login(@Valid @RequestBody LoginReq req, HttpServletRequest request) {
         // 登录事件记入 sys_login_log（见 SysUserService.login），不再走 @AuditLog 双写
         SysUser user = userService.login(req.username(), req.password(), req.captcha(),
                 ClientIps.from(request), request.getHeader("User-Agent"));
-        return R.ok(issue(user));
+        TokenPair tokens = issue(user);
+        return R.ok(new LoginResult(tokens.accessToken(), tokens.refreshToken(),
+                userService.mustChangePassword(user, req.password())));
     }
 
     @PostMapping("/refresh")
@@ -77,7 +86,10 @@ public class AdminAuthController {
         data.put("id", user.getId());
         data.put("username", user.getUsername());
         data.put("nickname", user.getNickname());
+        data.put("email", user.getEmail());
+        data.put("phone", user.getPhone());
         data.put("perms", principal.perms());
+        data.put("mustChangePassword", userService.mustChangePassword(user));
         return R.ok(data);
     }
 
@@ -85,6 +97,34 @@ public class AdminAuthController {
     public R<List<SysMenuService.MenuNode>> menus() {
         AuthContext.Principal principal = AuthContext.get();
         return R.ok(menuService.userTree(principal.userId()));
+    }
+
+    // ────────────────────────── 个人信息自维护 ──────────────────────────
+
+    public record ProfileReq(@Size(max = 64, message = "昵称最长64字符") String nickname,
+                             @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                                     message = "邮箱格式不正确") String email,
+                             @Pattern(regexp = "^$|^1[3-9]\\d{9}$",
+                                     message = "手机号格式不正确") String phone) {}
+
+    @PutMapping("/profile")
+    @AuditLog(module = "个人信息", action = "修改个人信息")
+    public R<Void> updateProfile(@Valid @RequestBody ProfileReq req) {
+        userService.updateOwnProfile(AuthContext.get().userId(),
+                req.nickname(), req.email(), req.phone());
+        return R.ok();
+    }
+
+    public record ChangePasswordReq(@NotBlank String oldPassword,
+                                    @NotBlank @StrongPassword String newPassword) {}
+
+    /** 改密成功即返回新 token 对：旧会话全部吊销的同时当前页面无感续期 */
+    @PutMapping("/password")
+    @AuditLog(module = "个人信息", action = "修改密码")
+    public R<TokenPair> changePassword(@Valid @RequestBody ChangePasswordReq req) {
+        SysUser user = userService.changeOwnPassword(AuthContext.get().userId(),
+                req.oldPassword(), req.newPassword());
+        return R.ok(issue(user));
     }
 
     private TokenPair issue(SysUser user) {

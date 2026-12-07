@@ -4,43 +4,43 @@
       <div class="panel-toolbar">
         <el-input
           v-model="query.keyword"
-          placeholder="用户名 / 昵称"
+          :placeholder="t('user.keywordPh')"
           clearable
           style="width: 220px"
           :prefix-icon="Search"
           @keyup.enter="load"
         />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-          <el-option label="启用" :value="1" />
-          <el-option label="禁用" :value="0" />
+        <el-select v-model="query.status" :placeholder="t('common.status')" clearable style="width: 120px">
+          <el-option :label="t('common.enabled')" :value="1" />
+          <el-option :label="t('common.disabled')" :value="0" />
         </el-select>
         <span class="spacer" />
-        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" plain :icon="Search" @click="load">{{ t('common.search') }}</el-button>
         <el-button v-perm="'user:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增用户
+          {{ t('user.create') }}
         </el-button>
       </div>
 
       <el-table :data="rows" v-loading="loading" class="iam-table">
-        <el-table-column prop="username" label="用户名" min-width="110" />
-        <el-table-column prop="nickname" label="昵称" min-width="110" />
-        <el-table-column prop="phone" label="手机号" width="130" class-name="mono" />
-        <el-table-column prop="email" label="邮箱" min-width="170" />
-        <el-table-column label="状态" width="90">
+        <el-table-column prop="username" :label="t('common.username')" min-width="110" />
+        <el-table-column prop="nickname" :label="t('common.nickname')" min-width="110" />
+        <el-table-column prop="phone" :label="t('common.phone')" width="130" class-name="mono" />
+        <el-table-column prop="email" :label="t('common.email')" min-width="170" />
+        <el-table-column :label="t('common.status')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? t('common.enabled') : t('common.disabled') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" class-name="mono" />
-        <el-table-column label="操作" width="300" fixed="right">
+        <el-table-column prop="createdAt" :label="t('common.createdAt')" width="170" class-name="mono" />
+        <el-table-column :label="t('common.action')" width="300" fixed="right">
           <template #default="{ row }">
-            <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-perm="'user:update'" link type="primary" @click="openRoles(row)">分配角色</el-button>
-            <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">重置密码</el-button>
-            <el-button v-perm="'user:unlock'" link type="info" @click="unlock(row)">解锁</el-button>
-            <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
+            <el-button v-perm="'user:update'" link type="primary" @click="openRoles(row)">{{ t('user.assignRoles') }}</el-button>
+            <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">{{ t('user.resetPwd') }}</el-button>
+            <el-button v-perm="'user:unlock'" link type="info" @click="unlock(row)">{{ t('user.unlock') }}</el-button>
+            <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">{{ t('common.remove') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -51,49 +51,49 @@
     </section>
 
     <!-- 新增/编辑 -->
-    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增用户' : '编辑用户'" width="500px">
+    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? t('user.create') : t('user.editTitle')" width="500px">
       <el-form :model="dialog.form" label-width="80px">
-        <el-form-item label="用户名" required>
+        <el-form-item :label="t('common.username')" required>
           <el-input v-model="dialog.form.username" :disabled="!dialog.isCreate" />
         </el-form-item>
-        <el-form-item v-if="dialog.isCreate" label="密码" required>
-          <el-input v-model="dialog.form.password" type="password" show-password placeholder="6-32位" />
+        <el-form-item v-if="dialog.isCreate" :label="t('common.password')" required>
+          <el-input v-model="dialog.form.password" type="password" show-password :placeholder="t('user.pwdPh')" />
         </el-form-item>
-        <el-form-item label="昵称"><el-input v-model="dialog.form.nickname" /></el-form-item>
-        <el-form-item label="手机号"><el-input v-model="dialog.form.phone" /></el-form-item>
-        <el-form-item label="邮箱"><el-input v-model="dialog.form.email" /></el-form-item>
-        <el-form-item v-if="dialog.isCreate" label="角色">
-          <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" placeholder="选择角色">
+        <el-form-item :label="t('common.nickname')"><el-input v-model="dialog.form.nickname" /></el-form-item>
+        <el-form-item :label="t('common.phone')"><el-input v-model="dialog.form.phone" /></el-form-item>
+        <el-form-item :label="t('common.email')"><el-input v-model="dialog.form.email" /></el-form-item>
+        <el-form-item v-if="dialog.isCreate" :label="t('common.role')">
+          <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
             <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="!dialog.isCreate" label="状态">
+        <el-form-item v-if="!dialog.isCreate" :label="t('common.status')">
           <el-switch v-model="dialog.form.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button @click="dialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="save">{{ t('common.save') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- 分配角色 -->
-    <el-dialog v-model="rolesDialog.visible" title="分配角色" width="440px">
-      <el-select v-model="rolesDialog.roleIds" multiple style="width: 100%" placeholder="选择角色">
+    <el-dialog v-model="rolesDialog.visible" :title="t('user.assignRoles')" width="440px">
+      <el-select v-model="rolesDialog.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
         <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
       </el-select>
       <template #footer>
-        <el-button @click="rolesDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="saveRoles">保存</el-button>
+        <el-button @click="rolesDialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="saveRoles">{{ t('common.save') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- 重置密码 -->
-    <el-dialog v-model="pwdDialog.visible" title="重置密码" width="400px">
-      <el-input v-model="pwdDialog.password" type="password" show-password placeholder="6-32位新密码" />
+    <el-dialog v-model="pwdDialog.visible" :title="t('user.resetPwd')" width="400px">
+      <el-input v-model="pwdDialog.password" type="password" show-password :placeholder="t('user.newPwdPh')" />
       <template #footer>
-        <el-button @click="pwdDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="savePwd">确定</el-button>
+        <el-button @click="pwdDialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="savePwd">{{ t('common.confirm') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -101,11 +101,13 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { userApi, roleApi } from '@/api/system'
 import AppPagination from '@/components/AppPagination.vue'
 
+const { t } = useI18n()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
@@ -159,7 +161,7 @@ async function save() {
       status: dialog.form.status,
     })
   }
-  ElMessage.success('保存成功')
+  ElMessage.success(t('common.saved'))
   dialog.visible = false
   load()
 }
@@ -172,7 +174,7 @@ async function openRoles(row: any) {
 
 async function saveRoles() {
   await userApi.assignRoles(rolesDialog.userId, rolesDialog.roleIds)
-  ElMessage.success('已保存')
+  ElMessage.success(t('common.stored'))
   rolesDialog.visible = false
 }
 
@@ -183,30 +185,30 @@ function openResetPwd(row: any) {
 }
 
 async function savePwd() {
-  if (pwdDialog.password.length < 6) {
-    ElMessage.warning('密码至少 6 位')
+  if (pwdDialog.password.length < 8) {
+    ElMessage.warning(t('user.pwdMin'))
     return
   }
   await userApi.resetPassword(pwdDialog.userId, pwdDialog.password)
-  ElMessage.success('已重置，该用户旧会话全部失效')
+  ElMessage.success(t('user.resetDone'))
   pwdDialog.visible = false
 }
 
 /** 解除密码连续错误导致的登录锁定（未锁定时无副作用） */
 async function unlock(row: any) {
   await ElMessageBox.confirm(
-    `解除用户「${row.username}」的登录锁定并清空失败次数？`,
-    '解锁确认',
+    t('user.unlockConfirm', { name: row.username }),
+    t('common.unlockTitle'),
     { type: 'info' },
   )
   await userApi.unlock(row.id)
-  ElMessage.success('已解锁')
+  ElMessage.success(t('common.unlocked'))
 }
 
 async function remove(row: any) {
-  await ElMessageBox.confirm(`确定删除用户「${row.username}」？`, '删除确认', { type: 'warning' })
+  await ElMessageBox.confirm(t('user.deleteConfirm', { name: row.username }), t('common.deleteTitle'), { type: 'warning' })
   await userApi.remove(row.id)
-  ElMessage.success('已删除')
+  ElMessage.success(t('common.deleted'))
   load()
 }
 

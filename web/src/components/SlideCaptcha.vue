@@ -3,11 +3,11 @@
     <!-- 加载 / 错误态 -->
     <div v-if="loading" class="sc-state mono">
       <el-icon class="is-loading"><Loading /></el-icon>
-      <span>正在加载验证图…</span>
+      <span>{{ t('captcha.loading') }}</span>
     </div>
     <div v-else-if="error" class="sc-state sc-error">
       <span>{{ error }}</span>
-      <el-button link type="primary" size="small" @click="load">重试</el-button>
+      <el-button link type="primary" size="small" @click="load">{{ t('captcha.retry') }}</el-button>
     </div>
 
     <template v-else>
@@ -22,7 +22,7 @@
           alt=""
           draggable="false"
         />
-        <span v-if="state === 'done'" class="sc-ok mono">验证完成</span>
+        <span v-if="state === 'done'" class="sc-ok mono">{{ t('captcha.done') }}</span>
       </div>
       <!-- 拖动轨道 -->
       <div
@@ -39,7 +39,7 @@
           <el-icon v-if="state === 'done'"><Check /></el-icon>
           <el-icon v-else><DArrowRight /></el-icon>
         </div>
-        <span v-if="state === 'idle'" class="sc-hint">按住滑块，拖动完成拼图</span>
+        <span v-if="state === 'idle'" class="sc-hint">{{ t('captcha.hint') }}</span>
       </div>
     </template>
   </div>
@@ -47,7 +47,10 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { captchaApi, type SlideCaptchaPayload } from '@/api/system'
+
+const { t } = useI18n()
 
 /** 与后端 SlideCaptchaImages 常量保持一致（PIECE_BOX = 40 + 2×5） */
 const CANVAS_W = 310
@@ -89,7 +92,7 @@ async function load() {
     dragX.value = 0
     state.value = 'idle'
   } catch (e: any) {
-    error.value = e?.message || '验证码加载失败'
+    error.value = e?.message || t('captcha.loadFail')
   } finally {
     loading.value = false
   }
@@ -273,9 +276,16 @@ function onUp() {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 两侧留出滑块宽度，避免文字被滑块压住 */
+  padding: 0 42px;
   font-size: 12.5px;
   letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  /* 提示只占一行，超宽截断（词条本身已足够短） */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 </style>

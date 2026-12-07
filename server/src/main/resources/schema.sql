@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
     phone         VARCHAR(32)  NOT NULL DEFAULT '',
     status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用 0禁用',
     token_version INT          NOT NULL DEFAULT 0 COMMENT '改密/踢人时+1，旧token失效',
+    must_change_pwd TINYINT    NOT NULL DEFAULT 0 COMMENT '管理员发放的初始密码：1=登录后强制修改',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_username (username)

@@ -4,37 +4,37 @@
       <div class="panel-toolbar">
         <el-input
           v-model="query.keyword"
-          placeholder="角色名称 / 编码"
+          :placeholder="t('role.keywordPh')"
           clearable
           style="width: 220px"
           :prefix-icon="Search"
           @keyup.enter="load"
         />
         <span class="spacer" />
-        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" plain :icon="Search" @click="load">{{ t('common.search') }}</el-button>
         <el-button v-perm="'role:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增角色
+          {{ t('role.create') }}
         </el-button>
       </div>
 
       <el-table :data="rows" v-loading="loading" class="iam-table">
-        <el-table-column prop="code" label="编码" width="160" class-name="mono" />
-        <el-table-column prop="name" label="名称" min-width="130" />
-        <el-table-column prop="sort" label="排序" width="80" />
-        <el-table-column label="状态" width="90">
+        <el-table-column prop="code" :label="t('role.code')" width="160" class-name="mono" />
+        <el-table-column prop="name" :label="t('role.name')" min-width="130" />
+        <el-table-column prop="sort" :label="t('common.sort')" width="80" />
+        <el-table-column :label="t('common.status')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? t('common.enabled') : t('common.disabled') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="150" />
-        <el-table-column prop="createdAt" label="创建时间" width="170" class-name="mono" />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column prop="remark" :label="t('common.remark')" min-width="150" />
+        <el-table-column prop="createdAt" :label="t('common.createdAt')" width="170" class-name="mono" />
+        <el-table-column :label="t('common.action')" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button v-perm="'role:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-perm="'role:assign'" link type="primary" @click="openAssign(row)">分配权限</el-button>
-            <el-button v-perm="'role:delete'" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-perm="'role:update'" link type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
+            <el-button v-perm="'role:assign'" link type="primary" @click="openAssign(row)">{{ t('role.assignPerms') }}</el-button>
+            <el-button v-perm="'role:delete'" link type="danger" @click="remove(row)">{{ t('common.remove') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -44,36 +44,36 @@
       </div>
     </section>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? '新增角色' : '编辑角色'" width="500px">
+    <el-dialog v-model="dialog.visible" :title="dialog.isCreate ? t('role.create') : t('role.editTitle')" width="500px">
       <el-form :model="dialog.form" label-width="80px">
-        <el-form-item label="编码" required>
-          <el-input v-model="dialog.form.code" :disabled="!dialog.isCreate" placeholder="如 ops" />
+        <el-form-item :label="t('role.code')" required>
+          <el-input v-model="dialog.form.code" :disabled="!dialog.isCreate" :placeholder="t('role.codePh')" />
         </el-form-item>
-        <el-form-item label="名称" required><el-input v-model="dialog.form.name" /></el-form-item>
-        <el-form-item label="排序"><el-input-number v-model="dialog.form.sort" :min="0" /></el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('role.name')" required><el-input v-model="dialog.form.name" /></el-form-item>
+        <el-form-item :label="t('common.sort')"><el-input-number v-model="dialog.form.sort" :min="0" /></el-form-item>
+        <el-form-item :label="t('common.status')">
           <el-switch v-model="dialog.form.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
-        <el-form-item label="备注"><el-input v-model="dialog.form.remark" type="textarea" /></el-form-item>
+        <el-form-item :label="t('common.remark')"><el-input v-model="dialog.form.remark" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button @click="dialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="save">{{ t('common.save') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assign.visible" title="分配权限（菜单 + 按钮权限点）" width="540px">
+    <el-dialog v-model="assign.visible" :title="t('role.assignTitle')" width="540px">
       <el-tree
         ref="treeRef"
         :data="menuTree"
         node-key="id"
         show-checkbox
         default-expand-all
-        :props="{ label: 'name', children: 'children' }"
+        :props="{ label: menuLabel, children: 'children' }"
       />
       <template #footer>
-        <el-button @click="assign.visible = false">取消</el-button>
-        <el-button type="primary" @click="saveAssign">保存</el-button>
+        <el-button @click="assign.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="saveAssign">{{ t('common.save') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -81,11 +81,14 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { roleApi, menuApi } from '@/api/system'
+import { menuLabel } from '@/i18n'
 import AppPagination from '@/components/AppPagination.vue'
 
+const { t } = useI18n()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
@@ -133,7 +136,7 @@ async function save() {
   } else {
     await roleApi.update(dialog.form)
   }
-  ElMessage.success('保存成功')
+  ElMessage.success(t('common.saved'))
   dialog.visible = false
   load()
 }
@@ -163,14 +166,14 @@ async function saveAssign() {
   const checked = treeRef.value.getCheckedKeys()
   const half = treeRef.value.getHalfCheckedKeys()
   await roleApi.assignMenus(assign.roleId, [...checked, ...half])
-  ElMessage.success('已保存')
+  ElMessage.success(t('common.stored'))
   assign.visible = false
 }
 
 async function remove(row: any) {
-  await ElMessageBox.confirm(`确定删除角色「${row.name}」？`, '删除确认', { type: 'warning' })
+  await ElMessageBox.confirm(t('role.deleteConfirm', { name: row.name }), t('common.deleteTitle'), { type: 'warning' })
   await roleApi.remove(row.id)
-  ElMessage.success('已删除')
+  ElMessage.success(t('common.deleted'))
   load()
 }
 

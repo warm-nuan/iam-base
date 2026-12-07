@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { authApi } from '@/api/system'
+import { clearTokens, loadTokens } from '@/api/http'
 
 export interface MenuNode {
   id: number
@@ -21,17 +22,31 @@ export const useAuthStore = defineStore('auth', () => {
     id: number
     username: string
     nickname: string
+    email?: string
+    phone?: string
     perms: string[]
   } | null>(null)
   const menus = ref<MenuNode[]>([])
   const loaded = ref(false)
+  /** 仍使用默认密码：控制台弹出不可关闭的强制改密窗（/me 实时计算） */
+  const mustChangePassword = ref(false)
 
   async function fetchProfile() {
     const me: any = await authApi.me()
     const menuTree: any = await authApi.menus()
     userInfo.value = me
     menus.value = menuTree
+    mustChangePassword.value = !!me.mustChangePassword
     loaded.value = true
+  }
+
+  /** 改密成功后由强制弹窗调用；基本信息同步就地更新（顶栏昵称即时生效） */
+  function patchProfile(patch: { nickname?: string; email?: string; phone?: string }) {
+    if (userInfo.value) Object.assign(userInfo.value, patch)
+  }
+
+  function clearMustChangePassword() {
+    mustChangePassword.value = false
   }
 
   function hasPerm(perm?: string) {
@@ -40,11 +55,37 @@ export const useAuthStore = defineStore('auth', () => {
     return perms.includes('*') || perms.includes(perm)
   }
 
+  /** 登出：吊销 refresh token（尽力而为）并清空本地状态，跳转由调用方处理 */
+  async function logout() {
+    const t = loadTokens()
+    if (t?.refreshToken) {
+      try {
+        await authApi.logout(t.refreshToken)
+      } catch {
+        /* 登出接口失败也继续本地清理 */
+      }
+    }
+    clearTokens()
+    reset()
+  }
+
   function reset() {
     userInfo.value = null
     menus.value = []
     loaded.value = false
+    mustChangePassword.value = false
   }
 
-  return { userInfo, menus, loaded, fetchProfile, hasPerm, reset }
+  return {
+    userInfo,
+    menus,
+    loaded,
+    mustChangePassword,
+    fetchProfile,
+    patchProfile,
+    clearMustChangePassword,
+    hasPerm,
+    logout,
+    reset,
+  }
 })

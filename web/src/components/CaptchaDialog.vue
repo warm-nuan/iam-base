@@ -9,9 +9,9 @@
   >
     <template #header>
       <div class="cap-head">
-        <span class="cap-title">安全验证</span>
+        <span class="cap-title">{{ t('captcha.title') }}</span>
         <span class="cap-sep">·</span>
-        <span class="cap-desc">拖动滑块，把拼图移到对应的缺口</span>
+        <span class="cap-desc">{{ t('captcha.desc') }}</span>
       </div>
     </template>
     <SlideCaptcha ref="captchaRef" @done="onDone" />
@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SlideCaptcha from './SlideCaptcha.vue'
 import type { SlideCaptchaPayload } from '@/api/system'
 
@@ -30,6 +31,8 @@ import type { SlideCaptchaPayload } from '@/api/system'
  * destroy-on-close 保证每次打开都拉新题。
  */
 const visible = defineModel<boolean>({ default: false })
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   done: [payload: SlideCaptchaPayload]

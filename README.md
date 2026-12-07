@@ -11,7 +11,11 @@ Designed for admin consoles of all kinds: enterprise back offices, ERP, game / m
 **Admin domain (B-end RBAC)**
 - Users, roles, menus (directory / page / button) and permission points management
 - Dynamic menu routing plus `v-perm` button-level permission on the frontend
+- Bilingual console (简体中文 / English) via vue-i18n — pages, dialogs, messages and sidebar menu names all switch; language switcher in the top bar and on the login page, choice remembered per browser
 - Password reset revokes sessions; disabling an account takes effect immediately (token versioning)
+- Self-service profile & password change from the top-right user menu (old password required; other sessions are revoked, the current one is re-issued seamlessly; contact fields format-validated)
+- Forced password change: login while still on the default password (`iam.login.default-password`) or on an admin-issued initial password (creation / admin reset) returns `mustChangePassword=true` and shows an unclosable dialog until the user sets their own password
+- Admin-domain password strength (`@StrongPassword`): 8–32 chars with at least 3 of 4 character classes, enforced on self-change / admin reset / user creation and surfaced as a hint in the UI
 - Refresh-token rotation; audit log with automatic masking of sensitive request fields
 - Login hardening: failed-attempt counting, slide-CAPTCHA challenge, temporary account lockout
 - Admin login log (username / IP / user-agent / fail reason, kept for failed attempts too) and query pages for both audit and login logs
@@ -39,7 +43,7 @@ docker compose up -d --build
 
 Default administrator: `admin / 123456` — change it immediately after first login.
 
-JWT signing keys live in `server/config/keys/` (gitignored) and are bind-mounted into the container, so existing tokens survive image rebuilds. For production set `IAM_DB_*` environment variables and keep `TZ=Asia/Shanghai`. Logs are dual-channel: `docker logs` (stdout, rotated by the json-file driver) plus a daily-rotated file channel mounted at `server/logs/` keeping 14 days, so history survives container rebuilds.
+JWT signing keys live in `server/config/keys/` (gitignored) and are bind-mounted into the container, so existing tokens survive image rebuilds. For production set `IAM_DB_*` environment variables and keep `TZ=Asia/Shanghai`. The nginx layer rate-limits the admin login endpoint per IP (`/api/admin/auth/login`, excess requests get a 429 + JSON body; thresholds and notes live in `web/nginx.conf` — behind an LB/CDN restore the real client IP with the realip module first). Logs are dual-channel: `docker logs` (stdout, rotated by the json-file driver) plus a daily-rotated file channel mounted at `server/logs/` keeping 14 days, so history survives container rebuilds.
 
 Prefer hot-reload development? Keep only MySQL in Docker and run the rest locally:
 

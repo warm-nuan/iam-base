@@ -9,12 +9,10 @@
         <span class="core mono">IAM</span>
       </div>
       <div class="hero-body">
-        <div class="overline mono">DASHBOARD · 控制台</div>
-        <h1 class="greet">{{ greeting }}，{{ store.userInfo?.nickname || store.userInfo?.username }}</h1>
-        <p class="date-line mono">{{ dateText }}</p>
+        <div class="overline mono">{{ t('dashboard.overline') }}</div>
+        <h1 class="greet">{{ greetLine }}</h1>
         <p class="hero-desc">
-          这是 IAM 基座的默认首页。左侧菜单由后端角色动态下发，在「菜单管理」里把
-          component 指向你的业务页面即可扩展。
+          {{ t('dashboard.desc') }}
         </p>
       </div>
     </section>
@@ -34,20 +32,20 @@
     <section class="info-grid">
       <div class="info-card panel">
         <header class="info-head">
-          <h3>我的权限</h3>
+          <h3>{{ t('dashboard.myPerms') }}</h3>
           <span class="info-tag mono" v-if="isSuper">SUPER ADMIN</span>
-          <span class="info-tag mono" v-else>{{ perms.length }} 项</span>
+          <span class="info-tag mono" v-else>{{ t('dashboard.permCount', { n: perms.length }) }}</span>
         </header>
         <div v-if="isSuper" class="super-chip">
           <el-icon><MagicStick /></el-icon>
-          全部权限 · super_admin 角色跳过权限检查
+          {{ t('dashboard.superHint') }}
         </div>
         <template v-else>
           <div class="perm-cloud">
             <span v-for="p in shownPerms" :key="p" class="perm-chip mono">{{ p }}</span>
           </div>
           <button v-if="perms.length > COLLAPSED_AT && !expanded" class="expand-btn" @click="expanded = true">
-            展开全部 {{ perms.length }} 项
+            {{ t('dashboard.expandAll', { n: perms.length }) }}
             <el-icon><ArrowDown /></el-icon>
           </button>
         </template>
@@ -55,21 +53,21 @@
 
       <div class="info-card panel">
         <header class="info-head">
-          <h3>基座能力</h3>
+          <h3>{{ t('dashboard.caps') }}</h3>
           <span class="info-tag mono">CORE</span>
         </header>
         <div class="cap-grid">
           <div v-for="c in caps" :key="c.title" class="cap-item">
             <span class="cap-ico"><el-icon :size="16"><component :is="c.icon" /></el-icon></span>
             <div>
-              <b>{{ c.title }}</b>
-              <span>{{ c.desc }}</span>
+              <b>{{ t(c.title) }}</b>
+              <span>{{ t(c.desc) }}</span>
             </div>
           </div>
         </div>
-        <footer class="cap-foot">
-          扩展业务：<code class="mono">biz_*</code> 表 → 后端 biz 模块 → 菜单注册 → 角色分配
-        </footer>
+        <i18n-t keypath="dashboard.extendFoot" tag="footer" class="cap-foot">
+          <template #code><code class="mono">biz_*</code></template>
+        </i18n-t>
       </div>
     </section>
   </div>
@@ -77,6 +75,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { userApi, roleApi, menuApi, memberApi } from '@/api/system'
 import {
@@ -90,6 +89,7 @@ import {
   User,
 } from '@element-plus/icons-vue'
 
+const { t } = useI18n()
 const store = useAuthStore()
 const COLLAPSED_AT = 24
 
@@ -97,19 +97,20 @@ const COLLAPSED_AT = 24
 const now = new Date()
 const greeting = computed(() => {
   const h = now.getHours()
-  if (h < 5) return '夜深了'
-  if (h < 9) return '早上好'
-  if (h < 12) return '上午好'
-  if (h < 14) return '中午好'
-  if (h < 18) return '下午好'
-  return '晚上好'
+  if (h < 5) return t('dashboard.greetNight')
+  if (h < 9) return t('dashboard.greetMorning')
+  if (h < 12) return t('dashboard.greetForenoon')
+  if (h < 14) return t('dashboard.greetNoon')
+  if (h < 18) return t('dashboard.greetAfternoon')
+  return t('dashboard.greetEvening')
 })
-const dateText = now.toLocaleDateString('zh-CN', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-  weekday: 'long',
-})
+/* 拼接整行（中英文标点不同） */
+const greetLine = computed(() =>
+  t('dashboard.greetWithName', {
+    greeting: greeting.value,
+    name: store.userInfo?.nickname || store.userInfo?.username,
+  }),
+)
 
 /* ---------- 权限展示 ---------- */
 const perms = computed(() => store.userInfo?.perms || [])
@@ -126,17 +127,18 @@ const menuTotal = ref<number | null>(null)
 const memberTotal = ref<number | null>(null)
 
 const statCards = computed(() => [
-  { label: '管理员账号', value: userTotal.value, icon: User, tone: 't1' },
-  { label: '角色', value: roleTotal.value, icon: Avatar, tone: 't2' },
-  { label: '菜单 / 权限点', value: menuTotal.value, icon: Tickets, tone: 't3' },
-  { label: '会员账号', value: memberTotal.value, icon: Iphone, tone: 't4' },
+  { label: t('dashboard.statAdmins'), value: userTotal.value, icon: User, tone: 't1' },
+  { label: t('dashboard.statRoles'), value: roleTotal.value, icon: Avatar, tone: 't2' },
+  { label: t('dashboard.statMenus'), value: menuTotal.value, icon: Tickets, tone: 't3' },
+  { label: t('dashboard.statMembers'), value: memberTotal.value, icon: Iphone, tone: 't4' },
 ])
 
+/* title/desc 存 i18n key，渲染时再翻译 */
 const caps = [
-  { icon: Key, title: '开放验签', desc: 'JWKS 端点供 AI 服务本地校验 token' },
-  { icon: Iphone, title: '会员域身份', desc: '手机号 / 短信 / 微信小程序登录' },
-  { icon: DocumentChecked, title: '审计与日志', desc: '操作审计脱敏、会员登录日志' },
-  { icon: Avatar, title: '管理员域 RBAC', desc: '用户 / 角色 / 菜单 / 权限点闭环' },
+  { icon: Key, title: 'dashboard.capJwksTitle', desc: 'dashboard.capJwksDesc' },
+  { icon: Iphone, title: 'dashboard.capMemberTitle', desc: 'dashboard.capMemberDesc' },
+  { icon: DocumentChecked, title: 'dashboard.capAuditTitle', desc: 'dashboard.capAuditDesc' },
+  { icon: Avatar, title: 'dashboard.capRbacTitle', desc: 'dashboard.capRbacDesc' },
 ]
 
 function countTree(nodes: any[]): number {
@@ -190,18 +192,11 @@ onMounted(async () => {
 }
 
 .greet {
-  margin: 0 0 6px;
+  margin: 0 0 12px;
   font-size: 26px;
   font-weight: 700;
   color: #fff;
   letter-spacing: 0.4px;
-}
-
-.date-line {
-  margin: 0 0 14px;
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.6);
-  letter-spacing: 0.06em;
 }
 
 .hero-desc {

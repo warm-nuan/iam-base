@@ -32,6 +32,9 @@ public class SysUser extends BaseEntity {
     /** 改密/踢人时 +1，使已签发 token 失效 */
     private Integer tokenVersion;
 
+    /** 管理员发放的初始密码：1=登录后强制修改，本人改密后清除 */
+    private Integer mustChangePwd;
+
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }

@@ -4,7 +4,7 @@
       <div class="panel-toolbar">
         <el-input
           v-model="query.keyword"
-          placeholder="昵称"
+          :placeholder="t('member.keywordPh')"
           clearable
           style="width: 180px"
           :prefix-icon="Search"
@@ -12,42 +12,42 @@
         />
         <el-input
           v-model="query.phone"
-          placeholder="手机号"
+          :placeholder="t('member.phonePh')"
           clearable
           style="width: 160px"
           :prefix-icon="Iphone"
           @keyup.enter="load"
         />
-        <el-select v-model="query.status" placeholder="状态" clearable style="width: 120px">
-          <el-option label="正常" :value="1" />
-          <el-option label="禁用" :value="0" />
+        <el-select v-model="query.status" :placeholder="t('common.status')" clearable style="width: 120px">
+          <el-option :label="t('common.normal')" :value="1" />
+          <el-option :label="t('common.disabled')" :value="0" />
         </el-select>
         <span class="spacer" />
-        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" plain :icon="Search" @click="load">{{ t('common.search') }}</el-button>
       </div>
 
       <el-table :data="rows" v-loading="loading" class="iam-table">
         <el-table-column prop="id" label="ID" width="190" class-name="mono" />
-        <el-table-column prop="nickname" label="昵称" min-width="110" />
-        <el-table-column label="状态" width="90">
+        <el-table-column prop="nickname" :label="t('common.nickname')" min-width="110" />
+        <el-table-column :label="t('common.status')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
-              {{ row.status === 1 ? '正常' : '禁用' }}
+              {{ row.status === 1 ? t('common.normal') : t('common.disabled') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="registeredIp" label="注册IP" width="130" class-name="mono" />
-        <el-table-column prop="lastLoginAt" label="最后登录" width="170" class-name="mono" />
-        <el-table-column prop="createdAt" label="注册时间" width="170" class-name="mono" />
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column prop="registeredIp" :label="t('member.registeredIp')" width="130" class-name="mono" />
+        <el-table-column prop="lastLoginAt" :label="t('member.lastLogin')" width="170" class-name="mono" />
+        <el-table-column prop="createdAt" :label="t('member.registeredAt')" width="170" class-name="mono" />
+        <el-table-column :label="t('common.action')" width="320" fixed="right">
           <template #default="{ row }">
             <el-button v-perm="'member:update'" link :type="row.status === 1 ? 'danger' : 'success'" @click="toggleStatus(row)">
-              {{ row.status === 1 ? '禁用' : '启用' }}
+              {{ row.status === 1 ? t('member.disable') : t('member.enable') }}
             </el-button>
-            <el-button v-perm="'member:resetpwd'" link type="warning" @click="openResetPwd(row)">重置密码</el-button>
-            <el-button v-perm="'member:unlock'" link type="info" @click="unlock(row)">解锁</el-button>
-            <el-button v-perm="'member:list'" link type="primary" @click="openAuths(row)">身份</el-button>
-            <el-button v-perm="'member:log'" link type="info" @click="openLogs(row)">日志</el-button>
+            <el-button v-perm="'member:resetpwd'" link type="warning" @click="openResetPwd(row)">{{ t('user.resetPwd') }}</el-button>
+            <el-button v-perm="'member:unlock'" link type="info" @click="unlock(row)">{{ t('user.unlock') }}</el-button>
+            <el-button v-perm="'member:list'" link type="primary" @click="openAuths(row)">{{ t('member.auths') }}</el-button>
+            <el-button v-perm="'member:log'" link type="info" @click="openLogs(row)">{{ t('member.logs') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -57,44 +57,44 @@
       </div>
     </section>
 
-    <el-dialog v-model="pwdDialog.visible" title="重置会员密码" width="400px">
-      <el-input v-model="pwdDialog.password" type="password" show-password placeholder="6-32位新密码" />
+    <el-dialog v-model="pwdDialog.visible" :title="t('member.resetPwdTitle')" width="400px">
+      <el-input v-model="pwdDialog.password" type="password" show-password :placeholder="t('member.newPwdPh')" />
       <template #footer>
-        <el-button @click="pwdDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="savePwd">确定</el-button>
+        <el-button @click="pwdDialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="savePwd">{{ t('common.confirm') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-drawer v-model="authsDrawer.visible" title="登录身份" size="480px">
+    <el-drawer v-model="authsDrawer.visible" :title="t('member.authsTitle')" size="480px">
       <el-table :data="authsDrawer.rows" class="iam-table">
-        <el-table-column label="类型" width="90">
+        <el-table-column :label="t('member.identityType')" width="90">
           <template #default="{ row }">
-            <el-tag size="small">{{ { phone: '手机号', email: '邮箱', wechat: '微信' }[row.identityType] || row.identityType }}</el-tag>
+            <el-tag size="small">{{ identityLabel(row.identityType) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="identifier" label="标识" min-width="150" class-name="mono" />
-        <el-table-column label="操作" width="80">
+        <el-table-column prop="identifier" :label="t('member.identifier')" min-width="150" class-name="mono" />
+        <el-table-column :label="t('common.action')" width="80">
           <template #default="{ row }">
-            <el-button v-perm="'member:unbind'" link type="danger" @click="unbind(row)">解绑</el-button>
+            <el-button v-perm="'member:unbind'" link type="danger" @click="unbind(row)">{{ t('member.unbind') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-drawer>
 
-    <el-drawer v-model="logsDrawer.visible" title="登录日志" size="640px">
+    <el-drawer v-model="logsDrawer.visible" :title="t('member.logsTitle')" size="640px">
       <el-table :data="logsDrawer.rows" size="small" class="iam-table">
-        <el-table-column prop="identityType" label="方式" width="80" />
-        <el-table-column prop="identifier" label="账号" min-width="130" class-name="mono" />
-        <el-table-column prop="ip" label="IP" width="120" class-name="mono" />
-        <el-table-column label="结果" width="80">
+        <el-table-column prop="identityType" :label="t('member.method')" width="80" />
+        <el-table-column prop="identifier" :label="t('member.account')" min-width="130" class-name="mono" />
+        <el-table-column prop="ip" :label="t('common.ip')" width="120" class-name="mono" />
+        <el-table-column :label="t('common.result')" width="80">
           <template #default="{ row }">
             <el-tag :type="row.success === 1 ? 'success' : 'danger'" size="small" class="dot">
-              {{ row.success === 1 ? '成功' : '失败' }}
+              {{ row.success === 1 ? t('common.success') : t('common.fail') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="failReason" label="失败原因" width="110" />
-        <el-table-column prop="createdAt" label="时间" width="165" class-name="mono" />
+        <el-table-column prop="failReason" :label="t('member.failReason')" width="110" />
+        <el-table-column prop="createdAt" :label="t('common.time')" width="165" class-name="mono" />
       </el-table>
       <AppPagination
         class="drawer-pager"
@@ -109,11 +109,13 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Iphone, Search } from '@element-plus/icons-vue'
 import { memberApi } from '@/api/system'
 import AppPagination from '@/components/AppPagination.vue'
 
+const { t } = useI18n()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
@@ -150,12 +152,12 @@ async function load() {
 async function toggleStatus(row: any) {
   const next = row.status === 1 ? 0 : 1
   await ElMessageBox.confirm(
-    next === 0 ? `禁用后「${row.nickname}」将立即无法刷新登录` : `启用「${row.nickname}」？`,
-    '确认',
+    next === 0 ? t('member.disableConfirm', { name: row.nickname }) : t('member.enableConfirm', { name: row.nickname }),
+    t('member.confirmTitle'),
     { type: 'warning' },
   )
   await memberApi.updateStatus(row.id, next)
-  ElMessage.success('已更新')
+  ElMessage.success(t('member.updated'))
   load()
 }
 
@@ -167,23 +169,23 @@ function openResetPwd(row: any) {
 
 async function savePwd() {
   if (pwdDialog.password.length < 6) {
-    ElMessage.warning('密码至少 6 位')
+    ElMessage.warning(t('member.pwdMin'))
     return
   }
   await memberApi.resetPassword(pwdDialog.memberId, pwdDialog.password)
-  ElMessage.success('已重置')
+  ElMessage.success(t('member.resetDone'))
   pwdDialog.visible = false
 }
 
 /** 解除密码连续错误导致的登录锁定（未锁定时无副作用） */
 async function unlock(row: any) {
   await ElMessageBox.confirm(
-    `解除会员「${row.nickname}」的登录锁定并清空失败次数？`,
-    '解锁确认',
+    t('member.unlockConfirm', { name: row.nickname }),
+    t('common.unlockTitle'),
     { type: 'info' },
   )
   await memberApi.unlock(row.id)
-  ElMessage.success('已解锁')
+  ElMessage.success(t('common.unlocked'))
 }
 
 async function openAuths(row: any) {
@@ -192,10 +194,16 @@ async function openAuths(row: any) {
   authsDrawer.visible = true
 }
 
+/** 身份类型文案：phone / email / wechat */
+function identityLabel(type: string): string {
+  const key = ({ phone: 'member.identityPhone', email: 'member.identityEmail', wechat: 'member.identityWechat' } as Record<string, string>)[type]
+  return key ? t(key) : type
+}
+
 async function unbind(auth: any) {
-  await ElMessageBox.confirm('解绑后该身份无法再登录此账号，确定？', '解绑确认', { type: 'warning' })
+  await ElMessageBox.confirm(t('member.unbindConfirm'), t('member.unbindTitle'), { type: 'warning' })
   await memberApi.unbind(authsDrawer.memberId, auth.id)
-  ElMessage.success('已解绑')
+  ElMessage.success(t('member.unbound'))
   authsDrawer.rows = (await memberApi.auths(authsDrawer.memberId)) as any
 }
 

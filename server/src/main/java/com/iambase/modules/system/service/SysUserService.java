@@ -3,6 +3,7 @@ package com.iambase.modules.system.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.iambase.common.BizException;
+import com.iambase.config.IamProperties;
 import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.system.entity.SysLoginLog;
 import com.iambase.modules.system.entity.SysUser;
@@ -31,16 +32,18 @@ public class SysUserService {
     private final SysLoginLogMapper loginLogMapper;
     private final TokenService tokenService;
     private final LoginGuardService loginGuard;
+    private final IamProperties props;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public SysUserService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper,
                           SysLoginLogMapper loginLogMapper, TokenService tokenService,
-                          LoginGuardService loginGuard) {
+                          LoginGuardService loginGuard, IamProperties props) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.loginLogMapper = loginLogMapper;
         this.tokenService = tokenService;
         this.loginGuard = loginGuard;
+        this.props = props;
     }
 
     public Page<SysUser> page(long page, long size, String keyword, Integer status) {
@@ -69,6 +72,8 @@ public class SysUserService {
         user.setPhone(phone == null ? "" : phone);
         user.setStatus(1);
         user.setTokenVersion(0);
+        // 管理员定制的初始密码同样属于「发放」：首登强制修改
+        user.setMustChangePwd(1);
         userMapper.insert(user);
         saveRoles(user.getId(), roleIds);
     }
@@ -94,6 +99,8 @@ public class SysUserService {
         SysUser user = requireUser(id);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setTokenVersion(user.getTokenVersion() + 1);
+        // 重置出的密码仍是管理员知情/发放的：重新武装强改标记
+        user.setMustChangePwd(1);
         userMapper.updateById(user);
         tokenService.revokeAllRefreshTokens(Domain.ADMIN, id);
         // 重置密码视为找回账号：清空登录失败计数与锁定
@@ -180,6 +187,72 @@ public class SysUserService {
     public void unlock(Long id) {
         SysUser user = requireUser(id);
         loginGuard.clear(LoginGuardService.adminKey(user.getUsername()));
+    }
+
+    // ────────────────────────── 个人信息自维护 ──────────────────────────
+
+    /** 提交的明文是否为配置的默认密码（登录响应用，避免再跑一次 BCrypt）；策略关闭时恒为 false */
+    public boolean isDefaultPassword(String raw) {
+        String def = props.getLogin().getDefaultPassword();
+        return def != null && !def.isBlank() && def.equals(raw);
+    }
+
+    /** 账号当前是否仍在使用默认密码（/me 每次实时计算，改密后自动消除） */
+    public boolean isUsingDefaultPassword(SysUser user) {
+        String def = props.getLogin().getDefaultPassword();
+        return def != null && !def.isBlank()
+                && passwordEncoder.matches(def, user.getPasswordHash());
+    }
+
+    /** 登录响应用：默认密码 或 管理员发放的初始密码未修改 */
+    public boolean mustChangePassword(SysUser user, String rawPassword) {
+        return isDefaultPassword(rawPassword) || isIssuedPassword(user);
+    }
+
+    /** /me 用（拿不到明文）：默认密码哈希比对 或 发放标记 */
+    public boolean mustChangePassword(SysUser user) {
+        return isUsingDefaultPassword(user) || isIssuedPassword(user);
+    }
+
+    private boolean isIssuedPassword(SysUser user) {
+        return user.getMustChangePwd() != null && user.getMustChangePwd() == 1;
+    }
+
+    /** 本人维护个人信息：用户名 / 角色 / 状态不在此入口的可达范围 */
+    @Transactional
+    public void updateOwnProfile(Long userId, String nickname, String email, String phone) {
+        SysUser user = requireUser(userId);
+        if (nickname != null) user.setNickname(nickname);
+        if (email != null) user.setEmail(email);
+        if (phone != null) user.setPhone(phone);
+        userMapper.updateById(user);
+    }
+
+    /**
+     * 本人修改密码：先校验旧密码，且新密码不得与旧密码 / 默认密码相同（防止「改」回默认值绕过强改策略）。
+     * 改密后 token_version + 1 并吊销全部 refresh token（踢掉其他会话），
+     * 由控制器紧接着签发新 token 对，当前页面无感续期。
+     */
+    @Transactional
+    public SysUser changeOwnPassword(Long userId, String oldPassword, String newPassword) {
+        SysUser user = requireUser(userId);
+        if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
+            throw new BizException("旧密码不正确");
+        }
+        if (newPassword.equals(oldPassword)) {
+            throw new BizException("新密码不能与旧密码相同");
+        }
+        if (isDefaultPassword(newPassword)) {
+            throw new BizException("新密码不能与默认密码相同");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        // 本人改密即视为接管密码：清除强制标记
+        user.setMustChangePwd(0);
+        userMapper.updateById(user);
+        tokenService.revokeAllRefreshTokens(Domain.ADMIN, userId);
+        loginGuard.clear(LoginGuardService.adminKey(user.getUsername()));
+        return user;
     }
 
     public SysUser requireUser(Long id) {

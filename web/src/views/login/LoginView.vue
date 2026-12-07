@@ -5,7 +5,7 @@
       <header class="card-head">
         <BrandMark :size="40" />
         <h2 class="head-title">
-          IAM<span class="head-sub">登录管理控制台</span>
+          IAM<span class="head-sub">{{ t('login.subtitle') }}</span>
         </h2>
       </header>
 
@@ -14,7 +14,7 @@
           ref="userRef"
           v-model="form.username"
           size="large"
-          placeholder="用户名"
+          :placeholder="t('login.usernamePh')"
           autocomplete="username"
           :prefix-icon="User"
           @keyup.enter="focusPwd"
@@ -25,7 +25,7 @@
           size="large"
           type="password"
           show-password
-          placeholder="密码"
+          :placeholder="t('login.passwordPh')"
           autocomplete="current-password"
           :prefix-icon="Lock"
           @keyup="detectCaps"
@@ -35,7 +35,7 @@
         <transition name="el-zoom-in-top">
           <div v-if="capsOn" class="caps-warn">
             <el-icon><Warning /></el-icon>
-            Caps Lock 已开启，注意密码大小写
+            {{ t('login.capsWarn') }}
           </div>
         </transition>
 
@@ -46,7 +46,7 @@
           :loading="loading"
           @click="submit"
         >
-          登 录
+          {{ t('login.submit') }}
         </el-button>
       </div>
     </div>
@@ -54,11 +54,16 @@
     <!-- 滑块验证码：弹窗（登录连续失败 / 短信发送等同件复用） -->
     <CaptchaDialog ref="captchaDialogRef" v-model="captchaVisible" @done="onCaptchaDone" />
 
+    <!-- 语言切换：右上角 -->
+    <div class="lang-corner">
+      <LangSwitch />
+    </div>
+
     <!-- 页脚：版权声明 -->
     <div class="page-foot">
-      <span>© 2026 浙江深度权限管理有限公司</span>
+      <span>{{ t('login.copyright') }}</span>
       <span class="dot">·</span>
-      <span>版权所有</span>
+      <span>{{ t('login.rights') }}</span>
     </div>
   </div>
 </template>
@@ -66,14 +71,17 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import { authApi, BizCode, type SlideCaptchaPayload } from '@/api/system'
 import { saveTokens } from '@/api/http'
 import BrandMark from '@/components/BrandMark.vue'
 import CaptchaDialog from '@/components/CaptchaDialog.vue'
+import LangSwitch from '@/components/LangSwitch.vue'
 
 const router = useRouter()
+const { t } = useI18n()
 const loading = ref(false)
 const form = reactive({ username: '', password: '' })
 
@@ -103,7 +111,7 @@ function detectCaps(e: KeyboardEvent) {
 async function submit() {
   if (loading.value) return
   if (!form.username || !form.password) {
-    ElMessage.warning('请输入用户名和密码')
+    ElMessage.warning(t('login.needInput'))
     return
   }
   if (needCaptcha.value && !captcha.value) {
@@ -119,7 +127,7 @@ async function submit() {
     })
     saveTokens(data)
     captchaVisible.value = false
-    ElMessage.success('登录成功，正在进入控制台…')
+    ElMessage.success(t('login.success'))
     router.push('/')
   } catch (e) {
     // 错误信息（失败次数 / 锁定剩余时间等）已由拦截器提示，这里只驱动验证码状态
@@ -240,7 +248,15 @@ function onCaptchaDone(payload: SlideCaptchaPayload) {
   height: 48px;
   border-radius: 12px;
   font-size: 15px;
-  letter-spacing: 4px;
+  letter-spacing: 2px;
+}
+
+/* ---------- 语言切换：右上角 ---------- */
+.lang-corner {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  z-index: 2;
 }
 
 /* ---------- 页脚条：版权声明 ---------- */

@@ -3,6 +3,7 @@ package com.iambase.modules.system.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.iambase.common.PageResult;
 import com.iambase.common.R;
+import com.iambase.common.StrongPassword;
 import com.iambase.modules.audit.AuditLog;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.service.SysUserService;
@@ -12,7 +13,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -39,8 +39,7 @@ public class SysUserController {
 
     public record CreateReq(@NotBlank @Pattern(regexp = "^[a-zA-Z0-9_]{3,32}$", message = "3-32位字母数字下划线")
                             String username,
-                            @NotBlank @Size(min = 6, max = 32, message = "密码长度6-32位")
-                            String password,
+                            @NotBlank @StrongPassword String password,
                             String nickname, String email, String phone,
                             List<Long> roleIds) {}
 
@@ -64,8 +63,7 @@ public class SysUserController {
         return R.ok();
     }
 
-    public record PasswordReq(@NotBlank @Size(min = 6, max = 32, message = "密码长度6-32位")
-                              String password) {}
+    public record PasswordReq(@NotBlank @StrongPassword String password) {}
 
     @PutMapping("/{id}/password")
     @RequiresPermission("user:resetpwd")

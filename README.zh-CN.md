@@ -11,7 +11,11 @@
 **管理员域（B 端 RBAC）**
 - 用户 / 角色 / 菜单（目录 / 页面 / 按钮三级）/ 权限点管理
 - 前端动态菜单路由 + `v-perm` 按钮级权限
+- 控制台中英文双语（vue-i18n）：页面、弹窗、提示与侧边栏菜单名全部跟随切换；顶栏与登录页均可切换语言，选择按浏览器记忆
 - 改密踢人、禁用即生效（token_version 机制）、refresh token 轮换
+- 右上角用户菜单自助维护个人信息与修改密码（改密需校验旧密码；其他会话全部吊销，当前会话签发新 token 无感续期；手机号 / 邮箱带格式校验）
+- 强制修改密码：仍以默认密码 `iam.login.default-password` 登录、或使用管理员发放的初始密码（创建用户 / 管理员重置）首登的账号，都会收到 `mustChangePassword=true`，前端弹不可关闭的改密窗直至本人设置新密码
+- 管理域密码强度（`@StrongPassword`）：8-32 位且至少含大写 / 小写 / 数字 / 符号中的三类，本人改密、管理员重置、创建用户三处统一生效，规则在界面明示
 - 操作审计日志（入参自动脱敏）
 - 管理员登录日志（用户名 / IP / 浏览器标识 / 失败原因，失败尝试也留痕），审计日志与登录日志均有查询页面
 - 登录防护：失败计数、滑块验证码、临时锁定
@@ -39,7 +43,7 @@ docker compose up -d --build
 
 默认管理员：`admin / 123456`（登录后请立即修改）。
 
-JWT 签名密钥放在 `server/config/keys/`（已 gitignore），以 bind mount 挂进容器，镜像重建不换钥、token 不失效。生产环境请覆盖 `IAM_DB_*` 环境变量并保持 `TZ=Asia/Shanghai`。日志为双通道：`docker logs`（stdout，由 json-file 驱动轮转）+ 按天轮转的文件通道挂载在 `server/logs/`（保留 14 天），容器重建后历史仍可查。
+JWT 签名密钥放在 `server/config/keys/`（已 gitignore），以 bind mount 挂进容器，镜像重建不换钥、token 不失效。生产环境请覆盖 `IAM_DB_*` 环境变量并保持 `TZ=Asia/Shanghai`。nginx 层对后台登录接口做了 IP 限流（`/api/admin/auth/login`，超限返回 429 + JSON；阈值与说明见 `web/nginx.conf`，若部署在 LB/CDN 后需先用 realip 还原真实来源 IP）。日志为双通道：`docker logs`（stdout，由 json-file 驱动轮转）+ 按天轮转的文件通道挂载在 `server/logs/`（保留 14 天），容器重建后历史仍可查。
 
 需要热更新开发？只把 MySQL 留在 Docker，其余本地跑：
 

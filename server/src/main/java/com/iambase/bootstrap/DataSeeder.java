@@ -12,11 +12,14 @@ import com.iambase.modules.system.mapper.SysUserMapper;
 import com.iambase.modules.system.mapper.SysUserRoleMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 首次启动种子数据（幂等）：内置管理员 admin/123456 + super_admin 角色 + 系统菜单。
@@ -24,6 +27,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
+@Order(2) // 在 SchemaMigrator 之后：种子写入依赖新列已存在
 public class DataSeeder implements CommandLineRunner {
 
     private final SysUserMapper userMapper;
@@ -128,20 +132,27 @@ public class DataSeeder implements CommandLineRunner {
         user.setPhone("");
         user.setStatus(1);
         user.setTokenVersion(0);
+        // 种子密码也是「发放」的：首登强制修改（默认密码判定同样兜底）
+        user.setMustChangePwd(1);
         userMapper.insert(user);
         userRoleMapper.insert(new SysUserRole(1L, 1L));
         log.info("已创建内置管理员 admin/123456，生产环境请立即修改默认密码");
     }
 
+    /**
+     * super_admin 是跳过权限检查的内置角色，菜单绑定只决定侧边栏可见性，
+     * 因此永远保持全量：每次启动做差集，只补缺失的绑定（逐菜单检查，幂等）。
+     */
     private void grantSuperRoleAllMenus() {
-        Long bound = roleMenuMapper.selectCount(
-                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysRoleMenu>lambdaQuery()
-                        .eq(SysRoleMenu::getRoleId, 1L));
-        if (bound != null && bound > 0) {
-            return;
-        }
-        List<Long> menuIds = menuMapper.selectList(null).stream()
-                .map(SysMenu::getId).toList();
-        menuIds.forEach(menuId -> roleMenuMapper.insert(new SysRoleMenu(1L, menuId)));
+        Set<Long> bound = roleMenuMapper.selectList(
+                        com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysRoleMenu>lambdaQuery()
+                                .eq(SysRoleMenu::getRoleId, 1L)).stream()
+                .map(SysRoleMenu::getMenuId)
+                .collect(Collectors.toSet());
+        List<Long> missing = menuMapper.selectList(null).stream()
+                .map(SysMenu::getId)
+                .filter(id -> !bound.contains(id))
+                .toList();
+        missing.forEach(id -> roleMenuMapper.insert(new SysRoleMenu(1L, id)));
     }
 }

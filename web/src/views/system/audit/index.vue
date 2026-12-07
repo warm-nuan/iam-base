@@ -4,7 +4,7 @@
       <div class="panel-toolbar">
         <el-input
           v-model="query.username"
-          placeholder="用户名"
+          :placeholder="t('audit.userPh')"
           clearable
           style="width: 150px"
           :prefix-icon="Search"
@@ -12,40 +12,40 @@
         />
         <el-input
           v-model="query.module"
-          placeholder="模块（如 用户管理）"
+          :placeholder="t('audit.modulePh')"
           clearable
           style="width: 180px"
           @keyup.enter="load"
         />
-        <el-select v-model="query.status" placeholder="结果" clearable style="width: 110px">
-          <el-option label="成功" :value="1" />
-          <el-option label="失败" :value="0" />
+        <el-select v-model="query.status" :placeholder="t('common.result')" clearable style="width: 110px">
+          <el-option :label="t('common.success')" :value="1" />
+          <el-option :label="t('common.fail')" :value="0" />
         </el-select>
         <span class="spacer" />
-        <el-button type="primary" plain :icon="Search" @click="load">查询</el-button>
+        <el-button type="primary" plain :icon="Search" @click="load">{{ t('common.search') }}</el-button>
       </div>
 
       <el-table :data="rows" v-loading="loading" class="iam-table"
                 :tooltip-options="{ popperClass: 'iam-json-tip', appendTo: 'body' }">
-        <el-table-column prop="createdAt" label="时间" width="170" class-name="mono" />
-        <el-table-column prop="username" label="用户" width="120">
+        <el-table-column prop="createdAt" :label="t('common.time')" width="170" class-name="mono" />
+        <el-table-column prop="username" :label="t('audit.user')" width="120">
           <template #default="{ row }">
             {{ row.username || '—' }}
           </template>
         </el-table-column>
-        <el-table-column prop="module" label="模块" width="110" />
-        <el-table-column prop="action" label="操作" width="120" />
-        <el-table-column label="结果" width="80">
+        <el-table-column prop="module" :label="t('audit.module')" width="110" />
+        <el-table-column prop="action" :label="t('common.action')" width="120" />
+        <el-table-column :label="t('common.result')" width="80">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" class="dot">
-              {{ row.status === 1 ? '成功' : '失败' }}
+              {{ row.status === 1 ? t('common.success') : t('common.fail') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="ip" label="IP" width="130" class-name="mono" />
-        <el-table-column prop="method" label="方法" width="76" class-name="mono" />
-        <el-table-column prop="uri" label="接口" min-width="190" class-name="mono" />
-        <el-table-column prop="detail" label="详情" min-width="260" class-name="mono" show-overflow-tooltip
+        <el-table-column prop="ip" :label="t('common.ip')" width="130" class-name="mono" />
+        <el-table-column prop="method" :label="t('audit.method')" width="76" class-name="mono" />
+        <el-table-column prop="uri" :label="t('audit.uri')" min-width="190" class-name="mono" />
+        <el-table-column prop="detail" :label="t('audit.detail')" min-width="260" class-name="mono" show-overflow-tooltip
                          :tooltip-formatter="prettyDetail" />
       </el-table>
 
@@ -58,10 +58,12 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Search } from '@element-plus/icons-vue'
 import { logApi } from '@/api/system'
 import AppPagination from '@/components/AppPagination.vue'
 
+const { t } = useI18n()
 const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)

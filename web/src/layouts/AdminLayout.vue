@@ -31,11 +31,11 @@
       <!-- 顶栏 -->
       <el-header class="iam-topbar">
         <div class="topbar-left">
-          <button class="ghost-btn" :title="collapsed ? '展开菜单' : '收起菜单'" @click="collapsed = !collapsed">
+          <button class="ghost-btn" :title="collapsed ? t('layout.expandMenu') : t('layout.collapseMenu')" @click="collapsed = !collapsed">
             <el-icon :size="17"><Expand v-if="collapsed" /><Fold v-else /></el-icon>
           </button>
           <nav class="crumbs">
-            <span class="crumb root">控制台</span>
+            <span class="crumb root">{{ t('layout.console') }}</span>
             <template v-for="(c, i) in crumbs" :key="i">
               <span class="crumb-sep">/</span>
               <span class="crumb" :class="{ last: i === crumbs.length - 1 }">{{ c }}</span>
@@ -45,7 +45,8 @@
 
         <div class="topbar-right">
           <span class="clock mono" :title="dateText">{{ clock }}</span>
-          <button class="ghost-btn" title="全屏" @click="toggleFullscreen">
+          <LangSwitch />
+          <button class="ghost-btn" :title="t('layout.fullscreen')" @click="toggleFullscreen">
             <el-icon :size="16"><FullScreen /></el-icon>
           </button>
           <el-dropdown popper-class="iam-user-popper" @command="onCommand">
@@ -66,8 +67,11 @@
                     <div class="dh-sub mono">{{ store.userInfo?.username }}</div>
                   </div>
                 </div>
+                <el-dropdown-item command="profile">
+                  <el-icon><User /></el-icon>{{ t('layout.profile') }}
+                </el-dropdown-item>
                 <el-dropdown-item command="logout" divided>
-                  <el-icon><SwitchButton /></el-icon>退出登录
+                  <el-icon><SwitchButton /></el-icon>{{ t('layout.logout') }}
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -84,23 +88,35 @@
         </router-view>
       </el-main>
     </el-container>
+
+    <!-- 个人信息（含改密）：右上角下拉入口 -->
+    <ProfileDialog v-model="profileVisible" />
+    <!-- 默认密码强制修改：mustChangePassword 时不可关闭地覆盖整个控制台 -->
+    <ForcePasswordDialog />
   </el-container>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import type { MenuInstance } from 'element-plus'
 import MenuTree from '@/components/MenuTree.vue'
 import BrandMark from '@/components/BrandMark.vue'
+import LangSwitch from '@/components/LangSwitch.vue'
+import ProfileDialog from '@/components/ProfileDialog.vue'
+import ForcePasswordDialog from '@/components/ForcePasswordDialog.vue'
 import { useAuthStore, type MenuNode } from '@/stores/auth'
-import { authApi } from '@/api/system'
-import { clearTokens, loadTokens } from '@/api/http'
+import { menuLabel } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
 const store = useAuthStore()
+const { t, locale } = useI18n()
+
+/** 「个人信息」弹窗 */
+const profileVisible = ref(false)
 
 /** 窄屏默认收起侧边栏 */
 const collapsed = ref(window.innerWidth < 1024)
@@ -134,12 +150,12 @@ const initials = computed(() => {
   return name.slice(0, 1)
 })
 
-/** 面包屑：从菜单树里找到当前路由的名称链 */
+/** 面包屑：从菜单树里找到当前路由的名称链（名称经 menuLabel 国际化） */
 const crumbs = computed(() => {
   const chain: string[] = []
   const walk = (list: MenuNode[]): boolean => {
     for (const m of list) {
-      chain.push(m.name)
+      chain.push(menuLabel(m))
       if (m.path && m.path === route.path) return true
       if (m.children?.length && walk(m.children)) return true
       chain.pop()
@@ -150,14 +166,14 @@ const crumbs = computed(() => {
   return chain
 })
 
-/** 顶栏时钟 */
+/** 顶栏时钟（时间格式与日期提示语跟随当前语言） */
 const now = ref(new Date())
 let timer: number | undefined
 const clock = computed(() =>
-  now.value.toLocaleTimeString('zh-CN', { hour12: false }),
+  now.value.toLocaleTimeString(locale.value, { hour12: false }),
 )
 const dateText = computed(() =>
-  now.value.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }),
+  now.value.toLocaleDateString(locale.value, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }),
 )
 
 function toggleFullscreen() {
@@ -173,18 +189,13 @@ watch(
 )
 
 async function onCommand(cmd: string) {
+  if (cmd === 'profile') {
+    profileVisible.value = true
+    return
+  }
   if (cmd === 'logout') {
-    const t = loadTokens()
-    if (t?.refreshToken) {
-      try {
-        await authApi.logout(t.refreshToken)
-      } catch {
-        /* 登出接口失败也继续本地清理 */
-      }
-    }
-    clearTokens()
-    store.reset()
-    ElMessage.success('已退出登录')
+    await store.logout()
+    ElMessage.success(t('layout.loggedOut'))
     router.push('/login')
   }
 }

@@ -31,6 +31,12 @@ export const authApi = {
   logout: (refreshToken: string) => http.post('/admin/auth/logout', { refreshToken }),
   me: () => http.get('/admin/auth/me'),
   menus: () => http.get('/admin/auth/menus'),
+  /** 修改个人信息（昵称/邮箱/手机号，只动本人账号） */
+  updateProfile: (data: { nickname: string; email: string; phone: string }) =>
+    http.put('/admin/auth/profile', data),
+  /** 本人改密：需校验旧密码；成功返回新 token 对（其他会话已被吊销） */
+  changePassword: (data: { oldPassword: string; newPassword: string }) =>
+    http.put('/admin/auth/password', data),
 }
 
 export const userApi = {
