@@ -14,7 +14,9 @@
 
       <el-scrollbar class="menu-scroll">
         <el-menu
+          ref="menuRef"
           :default-active="route.path"
+          :default-openeds="defaultOpeneds"
           :collapse="collapsed"
           :collapse-transition="false"
           router
@@ -89,6 +91,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import type { MenuInstance } from 'element-plus'
 import MenuTree from '@/components/MenuTree.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import { useAuthStore, type MenuNode } from '@/stores/auth'
@@ -101,6 +104,30 @@ const store = useAuthStore()
 
 /** 窄屏默认收起侧边栏 */
 const collapsed = ref(window.innerWidth < 1024)
+
+const menuRef = ref<MenuInstance>()
+
+/** 左侧菜单默认全部展开：收集所有含子节点的菜单 index（与 MenuTree 的 sub-menu index 规则一致） */
+const defaultOpeneds = computed(() => {
+  const keys: string[] = []
+  const walk = (list: MenuNode[]) => {
+    for (const m of list) {
+      if (m.children?.length) {
+        keys.push(m.path || String(m.id))
+        walk(m.children)
+      }
+    }
+  }
+  walk(store.menus)
+  return keys
+})
+
+/* el-menu 只在初始化时读一次 default-openeds，且折叠态下不生效：
+   从折叠展开侧边栏时补一次全展开，保证任何入口进来默认都是展开的 */
+watch(collapsed, (val) => {
+  if (val) return
+  nextTick(() => defaultOpeneds.value.forEach((k) => menuRef.value?.open(k)))
+})
 
 const initials = computed(() => {
   const name = store.userInfo?.nickname || store.userInfo?.username || '?'
