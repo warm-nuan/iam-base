@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.iambase.common.BizException;
 import com.iambase.modules.captcha.SlideCaptchaService;
+import com.iambase.modules.system.entity.SysLoginLog;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.entity.SysUserRole;
+import com.iambase.modules.system.mapper.SysLoginLogMapper;
 import com.iambase.modules.system.mapper.SysUserMapper;
 import com.iambase.modules.system.mapper.SysUserRoleMapper;
 import com.iambase.security.Domain;
@@ -26,14 +28,17 @@ public class SysUserService {
 
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysLoginLogMapper loginLogMapper;
     private final TokenService tokenService;
     private final LoginGuardService loginGuard;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public SysUserService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper,
-                          TokenService tokenService, LoginGuardService loginGuard) {
+                          SysLoginLogMapper loginLogMapper, TokenService tokenService,
+                          LoginGuardService loginGuard) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
+        this.loginLogMapper = loginLogMapper;
         this.tokenService = tokenService;
         this.loginGuard = loginGuard;
     }
@@ -123,8 +128,22 @@ public class SysUserService {
     /**
      * 管理员登录：锁定检查 → 滑块验证（连续失败达到阈值后）→ 密码校验。
      * 密码错误会累计失败次数并给出提示；达到上限锁定账号 24 小时（到期自动解锁）。
+     * 每次尝试（含验证码/锁定阶段被拦下的）都写入 sys_login_log，失败也保留用户名与 IP。
      */
-    public SysUser login(String username, String password, SlideCaptchaService.Attempt captcha) {
+    public SysUser login(String username, String password,
+                         SlideCaptchaService.Attempt captcha, String ip, String userAgent) {
+        try {
+            SysUser user = loginChecked(username, password, captcha);
+            loginLog(user.getId(), username, ip, userAgent, true, "");
+            return user;
+        } catch (BizException e) {
+            loginLog(null, username, ip, userAgent, false, e.getMessage());
+            throw e;
+        }
+    }
+
+    private SysUser loginChecked(String username, String password,
+                                 SlideCaptchaService.Attempt captcha) {
         String guardKey = LoginGuardService.adminKey(username);
         loginGuard.checkAndVerifyCaptcha(guardKey, captcha);
         SysUser user = userMapper.selectOne(
@@ -137,6 +156,24 @@ public class SysUserService {
         }
         loginGuard.clear(guardKey);
         return user;
+    }
+
+    private void loginLog(Long userId, String username, String ip,
+                          String userAgent, boolean success, String reason) {
+        try {
+            SysLoginLog log = new SysLoginLog();
+            log.setUserId(userId);
+            log.setUsername(username == null ? "" : username);
+            log.setIp(ip == null ? "" : ip);
+            log.setUserAgent(userAgent == null ? "" :
+                    userAgent.substring(0, Math.min(255, userAgent.length())));
+            log.setSuccess(success ? 1 : 0);
+            log.setFailReason(reason == null ? "" :
+                    reason.substring(0, Math.min(128, reason.length())));
+            loginLogMapper.insert(log);
+        } catch (Exception ignored) {
+            // 日志写入失败不影响登录
+        }
     }
 
     /** 解除登录锁定并清空失败计数（管理端「解锁」按钮） */

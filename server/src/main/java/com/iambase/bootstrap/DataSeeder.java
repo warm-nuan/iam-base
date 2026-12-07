@@ -66,6 +66,8 @@ public class DataSeeder implements CommandLineRunner {
             {33L, 30L, "解绑身份", 3, "", "", "member:unbind", "", 3},
             {34L, 30L, "登录日志", 3, "", "", "member:log", "", 4},
             {35L, 30L, "解锁登录", 3, "", "", "member:unlock", "", 5},
+            {40L, 1L, "审计日志", 2, "/system/audit", "system/audit/index", "audit:list", "Document", 5},
+            {41L, 1L, "登录日志", 2, "/system/loginlog", "system/loginlog/index", "audit:login", "Key", 6},
     };
 
     @Override

@@ -53,13 +53,7 @@
       </el-table>
 
       <div class="panel-foot">
-        <el-pagination
-          layout="total, prev, pager, next, sizes"
-          :total="total"
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          @change="load"
-        />
+        <AppPagination :total="total" v-model:page="query.page" v-model:size="query.size" @change="load" />
       </div>
     </section>
 
@@ -102,12 +96,11 @@
         <el-table-column prop="failReason" label="失败原因" width="110" />
         <el-table-column prop="createdAt" label="时间" width="165" class-name="mono" />
       </el-table>
-      <el-pagination
+      <AppPagination
         class="drawer-pager"
-        layout="total, prev, pager, next"
         :total="logsDrawer.total"
-        v-model:current-page="logsDrawer.page"
-        :page-size="10"
+        v-model:page="logsDrawer.page"
+        v-model:size="logsDrawer.size"
         @change="loadLogs"
       />
     </el-drawer>
@@ -119,6 +112,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Iphone, Search } from '@element-plus/icons-vue'
 import { memberApi } from '@/api/system'
+import AppPagination from '@/components/AppPagination.vue'
 
 const loading = ref(false)
 const rows = ref<any[]>([])
@@ -139,6 +133,7 @@ const logsDrawer = reactive({
   rows: [] as any[],
   total: 0,
   page: 1,
+  size: 10,
 })
 
 async function load() {
@@ -214,7 +209,7 @@ async function openLogs(row: any) {
 async function loadLogs() {
   const data: any = await memberApi.loginLogs(logsDrawer.memberId, {
     page: logsDrawer.page,
-    size: 10,
+    size: logsDrawer.size,
   })
   logsDrawer.rows = data.records
   logsDrawer.total = data.total

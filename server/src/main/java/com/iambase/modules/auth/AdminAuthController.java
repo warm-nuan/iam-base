@@ -3,7 +3,6 @@ package com.iambase.modules.auth;
 import com.iambase.common.BizException;
 import com.iambase.common.ClientIps;
 import com.iambase.common.R;
-import com.iambase.modules.audit.AuditLog;
 import com.iambase.modules.captcha.SlideCaptchaService;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.service.SysMenuService;
@@ -11,6 +10,7 @@ import com.iambase.modules.system.service.SysUserService;
 import com.iambase.security.AuthContext;
 import com.iambase.security.Domain;
 import com.iambase.security.TokenService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.web.bind.annotation.*;
@@ -44,9 +44,10 @@ public class AdminAuthController {
     public record TokenPair(String accessToken, String refreshToken) {}
 
     @PostMapping("/login")
-    @AuditLog(module = "认证", action = "管理员登录")
-    public R<TokenPair> login(@Valid @RequestBody LoginReq req) {
-        SysUser user = userService.login(req.username(), req.password(), req.captcha());
+    public R<TokenPair> login(@Valid @RequestBody LoginReq req, HttpServletRequest request) {
+        // 登录事件记入 sys_login_log（见 SysUserService.login），不再走 @AuditLog 双写
+        SysUser user = userService.login(req.username(), req.password(), req.captcha(),
+                ClientIps.from(request), request.getHeader("User-Agent"));
         return R.ok(issue(user));
     }
 

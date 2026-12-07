@@ -75,6 +75,20 @@ CREATE TABLE IF NOT EXISTS sys_audit_log (
     KEY idx_created (created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='操作审计日志';
 
+CREATE TABLE IF NOT EXISTS sys_login_log (
+    id          BIGINT       NOT NULL PRIMARY KEY,
+    user_id     BIGINT                DEFAULT NULL COMMENT '成功/禁用时取自用户表，其余为 NULL',
+    username    VARCHAR(64)  NOT NULL DEFAULT '',
+    ip          VARCHAR(64)  NOT NULL DEFAULT '',
+    user_agent  VARCHAR(255) NOT NULL DEFAULT '',
+    success     TINYINT      NOT NULL DEFAULT 1 COMMENT '1成功 0失败',
+    fail_reason VARCHAR(128) NOT NULL DEFAULT '',
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_user (user_id),
+    KEY idx_username (username),
+    KEY idx_created (created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='管理员登录日志';
+
 -- ── 共享基础设施：两域共用的 refresh token 存储 ────────────
 CREATE TABLE IF NOT EXISTS sys_refresh_token (    id         BIGINT      NOT NULL PRIMARY KEY,
     token_hash CHAR(64)    NOT NULL,

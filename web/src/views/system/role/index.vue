@@ -40,13 +40,7 @@
       </el-table>
 
       <div class="panel-foot">
-        <el-pagination
-          layout="total, prev, pager, next"
-          :total="total"
-          v-model:current-page="query.page"
-          v-model:page-size="query.size"
-          @change="load"
-        />
+        <AppPagination :total="total" v-model:page="query.page" v-model:size="query.size" @change="load" />
       </div>
     </section>
 
@@ -90,6 +84,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { roleApi, menuApi } from '@/api/system'
+import AppPagination from '@/components/AppPagination.vue'
 
 const loading = ref(false)
 const rows = ref<any[]>([])

@@ -14,6 +14,7 @@ Designed for admin consoles of all kinds: enterprise back offices, ERP, game / m
 - Password reset revokes sessions; disabling an account takes effect immediately (token versioning)
 - Refresh-token rotation; audit log with automatic masking of sensitive request fields
 - Login hardening: failed-attempt counting, slide-CAPTCHA challenge, temporary account lockout
+- Admin login log (username / IP / user-agent / fail reason, kept for failed attempts too) and query pages for both audit and login logs
 
 **Member domain (C-end auth)**
 - Phone + password registration/login, SMS-code login, WeChat mini-program login (pluggable identity binding)

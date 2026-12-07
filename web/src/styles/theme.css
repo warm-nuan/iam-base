@@ -745,6 +745,18 @@ html.dark .el-tree-select__popper .el-select-dropdown {
   color: var(--iam-text-1);
   border-radius: 9px;
   font-size: 12px;
+  /* 表格 show-overflow-tooltip 的长文本(日志详情/UA 等):限制宽度、强制换行、过高滚动 */
+  max-width: min(560px, 90vw);
+  max-height: 56vh;
+  overflow-y: auto;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 审计日志详情等 JSON 内容的 tooltip 用等宽字体 */
+.iam-json-tip.el-popper {
+  font-family: var(--iam-font-mono);
 }
 
 .el-popper.is-dark .el-popper__arrow::before {

@@ -85,3 +85,21 @@ export const memberApi = {
     http.get(`/admin/members/${id}/logs`, { params }),
   unlock: (id: string) => http.put(`/admin/members/${id}/unlock`),
 }
+
+export const logApi = {
+  /** 操作审计日志 */
+  auditPage: (params: {
+    page: number
+    size: number
+    username?: string
+    module?: string
+    status?: number
+  }) => http.get('/admin/logs/audit', { params }),
+  /** 管理员登录日志 */
+  loginPage: (params: {
+    page: number
+    size: number
+    username?: string
+    success?: number
+  }) => http.get('/admin/logs/login', { params }),
+}
