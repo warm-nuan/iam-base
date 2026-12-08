@@ -1,11 +1,17 @@
 # 持续集成：后端测试（单元 + Testcontainers 集成）、前端类型检查 / 测试 / 构建。
 # 都不是构建镜像的一环（镜像构建跳过测试），所以必须在 CI 里跑，否则没人跑。
+#
+# 触发时机：推送到 main、提 Pull Request、推送 v* 版本标签，以及在 Actions 页手动触发
+# （手动触发可以任选分支或标签，用来给加标签触发之前打出的旧标签补跑）。
+# 标签触发用的是标签所指提交里的这份文件——给触发规则之前打的标签不会自动跑。
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

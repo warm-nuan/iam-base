@@ -77,7 +77,7 @@ cd web && npm run typecheck      # 不在构建流程里，改动 web/ 后请手
 
 后端集成测试通过 Testcontainers 启动一个一次性的 MySQL 8 容器，需要本机有 Docker；没有 Docker 时集成测试会被跳过，只跑单元测试。
 
-[GitHub Actions](.github/workflows/ci.yml) 在每次推送和 Pull Request 时跑以上全部检查，集成测试没有执行则判定失败。
+[GitHub Actions](.github/workflows/ci.yml) 在每次推送到 `main`、提 Pull Request 和推送 `v*` 标签时跑以上全部检查，集成测试没有执行则判定失败。
 
 dev profile 下短信验证码会直接回显在 `/api/member/auth/sms/send` 响应里，方便本地联调；生产环境严禁开启。基座自带的短信通道是占位实现（不发短信、只写日志，默认不记录验证码明文），上线前请实现 `SmsProvider` 接入真实通道。每个手机号 24 小时内最多发送 6 条验证码（`iam.sms.daily-limit`，dev profile 下放宽）。
 

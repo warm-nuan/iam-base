@@ -77,7 +77,7 @@ cd web && npm run typecheck      # not part of the build — run it after touchi
 
 The backend integration tests start a throwaway MySQL 8 container through Testcontainers, so they need a local Docker daemon; without one they are skipped and only the unit tests run.
 
-[GitHub Actions](.github/workflows/ci.yml) runs all of these on every push and pull request, and fails if the integration tests did not run.
+[GitHub Actions](.github/workflows/ci.yml) runs all of these on every push to `main`, every pull request and every `v*` tag, and fails if the integration tests did not run.
 
 Under the `dev` profile the SMS code is echoed in the response of `/api/member/auth/sms/send` for local testing. Never enable this in production. The bundled SMS channel is a placeholder (no real messages, log only, code not logged by default) — implement `SmsProvider` before going live. Each phone number gets at most 6 codes per 24 hours (`iam.sms.daily-limit`; relaxed under the `dev` profile).
 

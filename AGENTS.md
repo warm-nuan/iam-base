@@ -73,7 +73,7 @@ cd server && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 cd web && npm install && npm run dev
 #   vite serves at 5174 (strict port) and proxies /api and /.well-known to 8081
 #   Vite 8 needs Node ^20.19 || >=22.12 (declared in web/package.json "engines"); the web image uses node:22-alpine.
-# 4. Continuous integration (.github/workflows/ci.yml) runs all of the above on every push / pull request,
+# 4. Continuous integration (.github/workflows/ci.yml) runs all of the above on every push to main, pull request and `v*` tag (and on demand from the Actions tab),
 #    and fails if no integration test class reported — the image build skips tests, so CI is the only
 #    place that runs them for a change.
 ```
