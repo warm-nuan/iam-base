@@ -2,12 +2,16 @@
 #   docker compose up -d --build
 #   前端 http://localhost（nginx 托管并反代 /api）
 #   后端 http://localhost:8081（健康检查 /actuator/health）
+#
+# 后端 8081 与 MySQL 3306 只绑定回环地址：后端必须经由 nginx 访问，否则
+# 网关限流、真实 IP（X-Forwarded-For）都会被绕过。对外只暴露 80（生产前置 LB / TLS 同理）。
+# 确需从其它机器直连后端时改成 "0.0.0.0:8081:8081"，并自行配好防火墙与访问控制。
 services:
   mysql:
     image: mysql:8.0
     container_name: iam-mysql
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306" # 仅本机：本地跑后端（mvn spring-boot:run）仍连 localhost:3306
     environment:
       MYSQL_DATABASE: iam_base
       MYSQL_USER: iam
@@ -33,7 +37,7 @@ services:
     build: ./server
     container_name: iam-server
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081" # 仅本机：vite dev 代理与本地联调用；外部流量一律走 nginx 的 80
     environment:
       IAM_DB_HOST: mysql
       TZ: Asia/Shanghai

@@ -127,11 +127,11 @@ const query = reactive({
   status: undefined as number | undefined,
 })
 
-const pwdDialog = reactive({ visible: false, memberId: 0, password: '' })
-const authsDrawer = reactive({ visible: false, memberId: 0, rows: [] as any[] })
+const pwdDialog = reactive({ visible: false, memberId: '', password: '' })
+const authsDrawer = reactive({ visible: false, memberId: '', rows: [] as any[] })
 const logsDrawer = reactive({
   visible: false,
-  memberId: 0,
+  memberId: '',
   rows: [] as any[],
   total: 0,
   page: 1,

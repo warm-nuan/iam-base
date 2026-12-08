@@ -10,6 +10,8 @@ export const BizCode = {
   CAPTCHA_INVALID: 4002,
   /** 登录失败次数过多，账号临时锁定 */
   ACCOUNT_LOCKED: 423,
+  /** 管理员密码由他人发放、尚未修改：除改密流程外的管理端接口都返回它 */
+  PASSWORD_CHANGE_REQUIRED: 4003,
 } as const
 
 /** 滑块验证结果：随登录 / 短信发送请求一并提交 */

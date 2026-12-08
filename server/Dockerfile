@@ -10,7 +10,7 @@ RUN mkdir -p /root/.m2 && printf '%s' \
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2/repository mvn -q -DskipTests dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2/repository mvn -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2/repository mvn -q -Dmaven.test.skip=true package
 
 # ---- 运行阶段：仅 JRE ----
 FROM eclipse-temurin:21-jre

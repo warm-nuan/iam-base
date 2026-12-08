@@ -37,7 +37,7 @@
         <el-table-column :label="t('common.action')" width="300" fixed="right">
           <template #default="{ row }">
             <el-button v-perm="'user:update'" link type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
-            <el-button v-if="canListRoles" v-perm="'user:update'" link type="primary" @click="openRoles(row)">{{ t('user.assignRoles') }}</el-button>
+            <el-button v-if="canListRoles && row.id !== '1'" v-perm="'user:update'" link type="primary" @click="openRoles(row)">{{ t('user.assignRoles') }}</el-button>
             <el-button v-perm="'user:resetpwd'" link type="warning" @click="openResetPwd(row)">{{ t('user.resetPwd') }}</el-button>
             <el-button v-perm="'user:unlock'" link type="info" @click="unlock(row)">{{ t('user.unlock') }}</el-button>
             <el-button v-perm="'user:delete'" link type="danger" @click="remove(row)">{{ t('common.remove') }}</el-button>
@@ -68,7 +68,7 @@
         </el-form-item>
         <el-form-item v-if="dialog.isCreate && canListRoles" :label="t('common.role')">
           <el-select v-model="dialog.form.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
-            <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
+            <el-option v-for="r in assignableRoles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
         </el-form-item>
         <el-form-item v-if="!dialog.isCreate" :label="t('common.status')">
@@ -84,7 +84,7 @@
     <!-- 分配角色 -->
     <el-dialog v-model="rolesDialog.visible" :title="t('user.assignRoles')" width="440px">
       <el-select v-model="rolesDialog.roleIds" multiple style="width: 100%" :placeholder="t('user.selectRoles')">
-        <el-option v-for="r in allRoles" :key="r.id" :label="r.name" :value="r.id" />
+        <el-option v-for="r in assignableRoles" :key="r.id" :label="r.name" :value="r.id" />
       </el-select>
       <template #footer>
         <el-button @click="rolesDialog.visible = false">{{ t('common.cancel') }}</el-button>
@@ -118,6 +118,9 @@ const loading = ref(false)
 const rows = ref<any[]>([])
 const total = ref(0)
 const allRoles = ref<any[]>([])
+
+/** super_admin 跳过一切权限检查，只属于内置 admin：角色下拉里不提供（后端同样拒绝） */
+const assignableRoles = computed(() => allRoles.value.filter(r => r.code !== 'super_admin'))
 const query = reactive({ page: 1, size: 10, keyword: '', status: undefined as number | undefined })
 
 /** 角色下拉的数据来自 /roles/all（需 role:list）：无权限就不发请求，角色相关 UI 一并隐藏 */
@@ -136,8 +139,8 @@ const dialog = reactive({
   isCreate: true,
   form: {} as Record<string, any>,
 })
-const rolesDialog = reactive({ visible: false, userId: 0, roleIds: [] as number[] })
-const pwdDialog = reactive({ visible: false, userId: 0, password: '' })
+const rolesDialog = reactive({ visible: false, userId: '', roleIds: [] as string[] })
+const pwdDialog = reactive({ visible: false, userId: '', password: '' })
 
 async function load() {
   loading.value = true
@@ -190,7 +193,7 @@ async function save() {
 
 async function openRoles(row: any) {
   rolesDialog.userId = row.id
-  rolesDialog.roleIds = (await userApi.roleIds(row.id)) as any
+  rolesDialog.roleIds = (await userApi.roleIds(row.id)) as string[]
   rolesDialog.visible = true
 }
 

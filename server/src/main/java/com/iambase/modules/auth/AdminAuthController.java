@@ -12,6 +12,7 @@ import com.iambase.modules.system.service.SysMenuService;
 import com.iambase.modules.system.service.SysUserService;
 import com.iambase.security.AuthContext;
 import com.iambase.security.Domain;
+import com.iambase.security.PasswordChangeExempt;
 import com.iambase.security.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -43,9 +44,10 @@ public class AdminAuthController {
     }
 
     /** captcha：连续密码失败达到阈值后必填（错误码 4001 提示前端弹出滑块） */
-    public record LoginReq(@NotBlank String username, @NotBlank String password,
+    public record LoginReq(@NotBlank @Size(max = 64, message = "用户名最长64字符") String username,
+                           @NotBlank @Size(max = 72, message = "密码最长72字符") String password,
                            SlideCaptchaService.Attempt captcha) {}
-    public record RefreshReq(@NotBlank String refreshToken) {}
+    public record RefreshReq(@NotBlank @Size(max = 64, message = "长度不正确") String refreshToken) {}
     public record TokenPair(String accessToken, String refreshToken) {}
 
     /** 登录仍使用默认密码时置 true，前端弹不可关闭的强制改密窗 */
@@ -72,6 +74,7 @@ public class AdminAuthController {
     }
 
     @PostMapping("/logout")
+    @PasswordChangeExempt
     public R<Void> logout(@RequestBody(required = false) RefreshReq req) {
         if (req != null) {
             tokenService.revokeRefreshToken(req.refreshToken());
@@ -80,6 +83,7 @@ public class AdminAuthController {
     }
 
     @GetMapping("/me")
+    @PasswordChangeExempt
     public R<Map<String, Object>> me() {
         AuthContext.Principal principal = AuthContext.get();
         SysUser user = userService.requireUser(principal.userId());
@@ -95,6 +99,7 @@ public class AdminAuthController {
     }
 
     @GetMapping("/menus")
+    @PasswordChangeExempt
     public R<List<SysMenuService.MenuNode>> menus() {
         AuthContext.Principal principal = AuthContext.get();
         return R.ok(menuService.userTree(principal.userId()));
@@ -107,6 +112,7 @@ public class AdminAuthController {
                              @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone) {}
 
     @PutMapping("/profile")
+    @PasswordChangeExempt
     @AuditLog(module = "个人信息", action = "修改个人信息")
     public R<Void> updateProfile(@Valid @RequestBody ProfileReq req) {
         userService.updateOwnProfile(AuthContext.get().userId(),
@@ -114,11 +120,12 @@ public class AdminAuthController {
         return R.ok();
     }
 
-    public record ChangePasswordReq(@NotBlank String oldPassword,
+    public record ChangePasswordReq(@NotBlank @Size(max = 72, message = "密码最长72字符") String oldPassword,
                                     @NotBlank @StrongPassword String newPassword) {}
 
     /** 改密成功即返回新 token 对：旧会话全部吊销的同时当前页面无感续期 */
     @PutMapping("/password")
+    @PasswordChangeExempt
     @AuditLog(module = "个人信息", action = "修改密码")
     public R<TokenPair> changePassword(@Valid @RequestBody ChangePasswordReq req) {
         SysUser user = userService.changeOwnPassword(AuthContext.get().userId(),

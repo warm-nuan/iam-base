@@ -2,10 +2,12 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { authApi } from '@/api/system'
 import { clearTokens, loadTokens } from '@/api/http'
+import { resetDynamicRoutes } from '@/router'
 
 export interface MenuNode {
-  id: number
-  parentId: number
+  /** 后端 Long 序列化为字符串（19 位雪花 id 超出 JS 安全整数） */
+  id: string
+  parentId: string
   name: string
   menuType: number
   path: string
@@ -69,11 +71,13 @@ export const useAuthStore = defineStore('auth', () => {
     reset()
   }
 
+  /** 清空本地会话状态（含上一个账号的动态路由）；换账号登录前必须调用，否则沿用旧菜单与旧权限 */
   function reset() {
     userInfo.value = null
     menus.value = []
     loaded.value = false
     mustChangePassword.value = false
+    resetDynamicRoutes()
   }
 
   return {

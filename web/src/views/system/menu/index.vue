@@ -53,7 +53,7 @@
             :data="parentOptions"
             node-key="id"
             check-strictly
-            :props="{ label: 'name', children: 'children' }"
+            :props="{ label: 'name', children: 'children', disabled: 'disabled' }"
             default-expand-all
             style="width: 100%"
           />
@@ -118,8 +118,18 @@ const expandedKeys = computed(() => tree.value.map(node => node.id))
 
 const parentOptions = computed(() => withRoot(tree.value))
 
+/**
+ * 根节点 + 整棵树。编辑时把「自己及自己的子孙」标成不可选：
+ * 上级选成自己的后代会成环，成环的菜单从所有树里消失，连本页都看不到，只能改库恢复。
+ */
 function withRoot(nodes: any[]): any[] {
-  return [{ id: 0, name: t('menu.root'), children: nodes }]
+  const editingId = dialog.form.id
+  const mark = (list: any[], underSelf: boolean): any[] =>
+    list.map(n => {
+      const disabled = underSelf || n.id === editingId
+      return { ...n, disabled, children: n.children?.length ? mark(n.children, disabled) : n.children }
+    })
+  return [{ id: 0, name: t('menu.root'), disabled: editingId === 0, children: mark(nodes, false) }]
 }
 
 async function load() {

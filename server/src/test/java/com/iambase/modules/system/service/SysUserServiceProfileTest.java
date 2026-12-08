@@ -8,6 +8,7 @@ import com.iambase.modules.system.mapper.SysUserMapper;
 import com.iambase.modules.system.mapper.SysUserRoleMapper;
 import com.iambase.security.Domain;
 import com.iambase.security.LoginGuardService;
+import com.iambase.security.PrivilegeGuard;
 import com.iambase.security.TokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,8 @@ class SysUserServiceProfileTest {
     private TokenService tokenService;
     @Mock
     private LoginGuardService loginGuard;
+    @Mock
+    private PrivilegeGuard privilegeGuard;
 
     private final IamProperties props = new IamProperties();
     private SysUserService service;
@@ -50,7 +53,7 @@ class SysUserServiceProfileTest {
     @BeforeEach
     void setUp() {
         service = new SysUserService(userMapper, userRoleMapper, loginLogMapper,
-                tokenService, loginGuard, props);
+                tokenService, loginGuard, privilegeGuard, props);
     }
 
     private SysUser userWithPassword(String raw) {
@@ -138,7 +141,7 @@ class SysUserServiceProfileTest {
         SysUser user = userWithPassword("Some#Strong1");
         when(userMapper.selectById(2L)).thenReturn(user);
 
-        service.resetPassword(2L, "Temp#Pass1");
+        service.resetPassword(2L, "Temp#Pass1", 2L);
 
         assertEquals(1, user.getMustChangePwd());
         verify(userMapper).updateById(user);

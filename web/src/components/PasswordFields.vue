@@ -38,6 +38,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { strongEnough } from '@/utils/password'
 
 /** 改密表单三件套：强制改密弹窗与「个人信息」弹窗共用，校验规则单一来源 */
 const emit = defineEmits<{ submit: [] }>()
@@ -53,7 +54,7 @@ const rules = computed(() => ({
   newPassword: [
     { required: true, message: t('pwd.nextRequired'), trigger: 'blur' },
     {
-      // 与后端 @StrongPassword 同构：8-32 位，大写/小写/数字/符号至少三类
+      // 与后端 @StrongPassword 同构：8-32 位，大写/小写/数字/符号至少三类（规则见 utils/password.ts）
       validator: (_r: unknown, v: string, cb: (e?: Error) => void) =>
         cb(v && !strongEnough(v) ? new Error(t('pwd.weak')) : undefined),
       trigger: 'blur',
@@ -73,16 +74,6 @@ const rules = computed(() => ({
     },
   ],
 }))
-
-function strongEnough(v: string) {
-  if (v.length < 8 || v.length > 32) return false
-  let classes = 0
-  if (/[a-z]/.test(v)) classes++
-  if (/[A-Z]/.test(v)) classes++
-  if (/\d/.test(v)) classes++
-  if (/[^a-zA-Z0-9]/.test(v)) classes++
-  return classes >= 3
-}
 
 /** 校验通过返回提交载荷，否则返回 null（错误提示由表单自身展示） */
 async function validate(): Promise<{ oldPassword: string; newPassword: string } | null> {

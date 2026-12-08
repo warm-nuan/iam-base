@@ -24,6 +24,12 @@ spring:
     fallback-to-system-locale: false
   web:
     locale: zh-CN
+  # 出站 HTTP 客户端（微信 code2session）的超时。不设的话上游一挂起，请求线程就被一直占着，
+  # 而微信登录是免登录接口
+  http:
+    client:
+      connect-timeout: 3s
+      read-timeout: 5s
 
 # 日志双通道（对齐 eco / common-server 口径）：stdout 给 docker logs（轮转由
 # compose 的 json-file 50m×5 接管）；文件通道给出 IAM_LOG_FILE 才启用，按天
@@ -55,10 +61,17 @@ management:
 
 # ─────────────────────────────────────────────────────────────
 # iam-base 配置说明
-#   token.*    各域 access/refresh token 有效期
+#   token.*    各域 access/refresh token 有效期（过期的 refresh token 行由每日的维护任务清理）
+#   cors.allowed-origin-patterns  允许跨域的来源，默认 *（认证走 Authorization 头，不用 cookie）；
+#              生产建议收敛到自己的前端域名，如 IAM_CORS_ALLOWED_ORIGIN_PATTERNS=https://console.example.com
 #   sms.echo-code  true 时短信验证码直接回显在发送接口响应里（仅供本地联调，生产必须 false）
-#   login.*    登录保护：连续密码错误 1 次后需滑块验证码，6 次锁定 24 小时（到期自动解锁）
+#   login.*    登录保护（账号维度）：连续密码错误 1 次后需滑块验证码，6 次锁定 2 小时（到期自动解锁）
+#              ip-max-failures / ip-fail-window（来源维度）：同一 IP 10 分钟内登录失败 30 次后，
+#                  后续请求直接拒绝（不再计数、不写登录日志），停手后自动恢复；0 关闭
 #              default-password 为初始默认密码，仍用它登录的账号会被强制改密（置空关闭）
+#   sms.daily-limit  同一手机号 24 小时内最多发送的验证码条数（防短信轰炸），0 不限
+#   retention.*  日志保留天数（每天 03:17 清理一次）：login-log-days 登录日志、audit-log-days 审计日志、
+#                  login-guard-days 未锁定的失败计数行；0 = 永不清理
 #   wechat.*   微信小程序登录；appid/secret 留空表示未启用
 # ─────────────────────────────────────────────────────────────
 iam:
@@ -73,7 +86,9 @@ iam:
   login:
     captcha-after-failures: 1
     max-fail-attempts: 6
-    lock-duration: 24h
+    lock-duration: 2h
+    ip-max-failures: 30
+    ip-fail-window: 10m
     default-password: "123456"
   wechat:
     appid: ""

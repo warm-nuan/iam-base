@@ -2,6 +2,7 @@ package com.iambase.modules.system.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.iambase.common.Pages;
 import com.iambase.common.BizException;
 import com.iambase.config.IamProperties;
 import com.iambase.modules.captcha.SlideCaptchaService;
@@ -11,8 +12,10 @@ import com.iambase.modules.system.entity.SysUserRole;
 import com.iambase.modules.system.mapper.SysLoginLogMapper;
 import com.iambase.modules.system.mapper.SysUserMapper;
 import com.iambase.modules.system.mapper.SysUserRoleMapper;
+import com.iambase.security.Builtin;
 import com.iambase.security.Domain;
 import com.iambase.security.LoginGuardService;
+import com.iambase.security.PrivilegeGuard;
 import com.iambase.security.TokenService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,29 +28,32 @@ import java.util.List;
 public class SysUserService {
 
     /** 内置超级管理员，禁止删除/禁用 */
-    public static final long BUILTIN_ADMIN_ID = 1L;
+    public static final long BUILTIN_ADMIN_ID = Builtin.ADMIN_ID;
 
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysLoginLogMapper loginLogMapper;
     private final TokenService tokenService;
     private final LoginGuardService loginGuard;
+    private final PrivilegeGuard privilegeGuard;
     private final IamProperties props;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public SysUserService(SysUserMapper userMapper, SysUserRoleMapper userRoleMapper,
                           SysLoginLogMapper loginLogMapper, TokenService tokenService,
-                          LoginGuardService loginGuard, IamProperties props) {
+                          LoginGuardService loginGuard, PrivilegeGuard privilegeGuard,
+                          IamProperties props) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.loginLogMapper = loginLogMapper;
         this.tokenService = tokenService;
         this.loginGuard = loginGuard;
+        this.privilegeGuard = privilegeGuard;
         this.props = props;
     }
 
     public Page<SysUser> page(long page, long size, String keyword, Integer status) {
-        return userMapper.selectPage(Page.of(page, size),
+        return userMapper.selectPage(Pages.of(page, size),
                 Wrappers.<SysUser>lambdaQuery()
                         .and(keyword != null && !keyword.isBlank(),
                                 q -> q.like(SysUser::getUsername, keyword)
@@ -58,7 +64,10 @@ public class SysUserService {
 
     @Transactional
     public void create(String username, String password, String nickname,
-                       String email, String phone, List<Long> roleIds) {
+                       String email, String phone, List<Long> roleIds, Long operatorId) {
+        // 先过授权守卫再落库：新建账号同样是「给人分配角色」，只持 user:create 的人
+        // 不能顺手给自己造一个 super_admin；守卫放在 insert 之前，不留半截用户
+        privilegeGuard.checkUserRoles(null, roleIds, operatorId);
         Long count = userMapper.selectCount(
                 Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
         if (count != null && count > 0) {
@@ -79,8 +88,13 @@ public class SysUserService {
     }
 
     @Transactional
-    public void update(Long id, String nickname, String email, String phone, Integer status) {
+    public void update(Long id, String nickname, String email, String phone, Integer status,
+                       Long operatorId) {
         SysUser user = requireUser(id);
+        privilegeGuard.checkTargetUser(id, operatorId);
+        if (status != null && status != 0 && status != 1) {
+            throw new BizException("状态只能是 0（禁用）或 1（启用）", "user.badStatus");
+        }
         if (id == BUILTIN_ADMIN_ID && status != null && status != 1) {
             throw new BizException("内置管理员不允许禁用", "user.builtinNoDisable");
         }
@@ -95,8 +109,11 @@ public class SysUserService {
     }
 
     @Transactional
-    public void resetPassword(Long id, String password) {
+    public void resetPassword(Long id, String password, Long operatorId) {
         SysUser user = requireUser(id);
+        // 重置密码 = 接管账号：内置 admin 不可被重置，其余账号不得超出操作者自己的权限
+        PrivilegeGuard.checkNotBuiltinReset(id);
+        privilegeGuard.checkTargetUser(id, operatorId);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setTokenVersion(user.getTokenVersion() + 1);
         // 重置出的密码仍是管理员知情/发放的：重新武装强改标记
@@ -108,8 +125,12 @@ public class SysUserService {
     }
 
     @Transactional
-    public void assignRoles(Long id, List<Long> roleIds) {
+    public void assignRoles(Long id, List<Long> roleIds, Long operatorId) {
         requireUser(id);
+        // 目标校验与编辑 / 重置密码 / 删除同一口径：清空一个权限更高账号的角色同样是在动别人的访问能力
+        privilegeGuard.checkTargetUser(id, operatorId);
+        // super_admin 不可外派；非超管只能分配授权范围不超过自己的角色（防自我提权）
+        privilegeGuard.checkUserRoles(id, roleIds, operatorId);
         saveRoles(id, roleIds);
     }
 
@@ -127,6 +148,7 @@ public class SysUserService {
         if (id.equals(currentUserId)) {
             throw new BizException("不能删除当前登录账号", "user.noDeleteSelf");
         }
+        privilegeGuard.checkTargetUser(id, currentUserId);
         userMapper.deleteById(id);
         userRoleMapper.delete(Wrappers.<SysUserRole>lambdaQuery().eq(SysUserRole::getUserId, id));
         tokenService.revokeAllRefreshTokens(Domain.ADMIN, id);
@@ -134,7 +156,7 @@ public class SysUserService {
 
     /**
      * 管理员登录：锁定检查 → 滑块验证（连续失败达到阈值后）→ 密码校验。
-     * 密码错误会累计失败次数并给出提示；达到上限锁定账号 24 小时（到期自动解锁）。
+     * 密码错误会累计失败次数并给出提示；达到上限锁定账号（默认 2 小时，到期自动解锁）。
      * 每次尝试（含验证码/锁定阶段被拦下的）都写入 sys_login_log，失败也保留用户名与 IP。
      */
     public SysUser login(String username, String password,
@@ -144,7 +166,10 @@ public class SysUserService {
             loginLog(user.getId(), username, ip, userAgent, true, "");
             return user;
         } catch (BizException e) {
-            loginLog(null, username, ip, userAgent, false, e.getMessage());
+            // 被来源限制拒绝的请求不记：它本来就是被刷出来的，记了就没有上限
+            if (!LoginGuardService.isSourceThrottled(e)) {
+                loginLog(null, username, ip, userAgent, false, e.getMessage());
+            }
             throw e;
         }
     }
@@ -159,7 +184,8 @@ public class SysUserService {
             throw loginGuard.onPasswordFail(guardKey);
         }
         if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new BizException("账号已被禁用", "auth.disabled");
+            // 登录接口的 401 会被前端当成「会话过期」静默处理：禁用是业务拒绝，用 403 才能弹出提示
+            throw new BizException(403, "账号已被禁用", "auth.disabled");
         }
         loginGuard.clear(guardKey);
         return user;
@@ -170,7 +196,8 @@ public class SysUserService {
         try {
             SysLoginLog log = new SysLoginLog();
             log.setUserId(userId);
-            log.setUsername(username == null ? "" : username);
+            // 列宽 64：超长输入截断后照样落库，否则插入失败被吞、这次失败登录就没有记录
+            log.setUsername(username == null ? "" : username.substring(0, Math.min(64, username.length())));
             log.setIp(ip == null ? "" : ip);
             log.setUserAgent(userAgent == null ? "" :
                     userAgent.substring(0, Math.min(255, userAgent.length())));

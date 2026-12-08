@@ -11,6 +11,7 @@ import com.iambase.security.AuthContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.*;
@@ -37,21 +38,24 @@ public class MemberAuthController {
         this.captchaService = captchaService;
     }
 
-    public record RegisterReq(@NotBlank @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
+    /** 注册必须带短信验证码：先 POST /sms/send，再带 code 提交，证明手机号归属 */
+    public record RegisterReq(@NotBlank @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
                               String phone,
+                              @NotBlank @Pattern(regexp = "^\\d{6}$", message = "验证码为6位数字")
+                              String code,
                               @NotBlank @Size(min = 6, max = 32, message = "密码长度6-32位")
                               String password,
-                              String nickname) {}
+                              @Size(max = 64, message = "昵称最长64字符") String nickname) {}
 
     @PostMapping("/register")
     public R<MemberAuthService.MemberTokens> register(@Valid @RequestBody RegisterReq req,
                                                       HttpServletRequest request) {
-        return R.ok(authService.register(req.phone(), req.password(), req.nickname(),
+        return R.ok(authService.register(req.phone(), req.code(), req.password(), req.nickname(),
                 ClientIps.from(request), request.getHeader("User-Agent")));
     }
 
     /** captcha：必填。发送短信前必须先通过滑块验证（GET /api/captcha/slide 获取） */
-    public record SmsSendReq(@NotBlank @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
+    public record SmsSendReq(@NotBlank @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
                              String phone,
                              SlideCaptchaService.Attempt captcha) {}
 
@@ -64,9 +68,10 @@ public class MemberAuthController {
         return R.ok(code == null ? Map.of() : Map.of("code", code));
     }
 
-    public record SmsLoginReq(@NotBlank @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
+    public record SmsLoginReq(@NotBlank @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
                               String phone,
-                              @NotBlank String code) {}
+                              @NotBlank @Pattern(regexp = "^\\d{6}$", message = "验证码为6位数字")
+                              String code) {}
 
     @PostMapping("/login/sms")
     public R<MemberAuthService.MemberTokens> loginBySms(@Valid @RequestBody SmsLoginReq req,
@@ -76,8 +81,10 @@ public class MemberAuthController {
     }
 
     /** captcha：连续密码失败达到阈值后必填（错误码 4001 提示客户端弹出滑块） */
-    public record PasswordLoginReq(@NotBlank String identifier, @NotBlank String password,
-                                   SlideCaptchaService.Attempt captcha) {}
+    public record PasswordLoginReq(
+            @NotBlank @Size(max = 128, message = "账号最长128字符") String identifier,
+            @NotBlank @Size(max = 72, message = "密码最长72字符") String password,
+            SlideCaptchaService.Attempt captcha) {}
 
     @PostMapping("/login/password")
     public R<MemberAuthService.MemberTokens> loginByPassword(@Valid @RequestBody PasswordLoginReq req,
@@ -95,7 +102,7 @@ public class MemberAuthController {
                 ClientIps.from(request), request.getHeader("User-Agent")));
     }
 
-    public record RefreshReq(@NotBlank String refreshToken) {}
+    public record RefreshReq(@NotBlank @Size(max = 64, message = "长度不正确") String refreshToken) {}
 
     @PostMapping("/refresh")
     public R<MemberAuthService.MemberTokens> refresh(@Valid @RequestBody RefreshReq req) {

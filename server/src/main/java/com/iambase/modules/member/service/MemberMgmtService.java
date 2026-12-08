@@ -2,6 +2,7 @@ package com.iambase.modules.member.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.iambase.common.Pages;
 import com.iambase.common.BizException;
 import com.iambase.modules.member.entity.MemberAuth;
 import com.iambase.modules.member.entity.MemberLoginLog;
@@ -46,7 +47,7 @@ public class MemberMgmtService {
 
     public Page<MemberUser> page(long page, long size, String keyword,
                                  String phone, Integer status) {
-        return memberUserMapper.selectPage(Page.of(page, size),
+        return memberUserMapper.selectPage(Pages.of(page, size),
                 Wrappers.<MemberUser>lambdaQuery()
                         .and(keyword != null && !keyword.isBlank(),
                                 q -> q.like(MemberUser::getNickname, keyword))
@@ -60,6 +61,9 @@ public class MemberMgmtService {
     @Transactional
     public void updateStatus(Long id, Integer status) {
         MemberUser member = require(id);
+        if (status != null && status != 0 && status != 1) {
+            throw new BizException("状态只能是 0（禁用）或 1（正常）", "user.badStatus");
+        }
         member.setStatus(status);
         memberUserMapper.updateById(member);
         if (status != null && status != 1) {
@@ -78,6 +82,9 @@ public class MemberMgmtService {
         if (auths.isEmpty()) {
             throw new BizException("该会员没有密码登录方式（仅第三方身份登录）", "member.noPasswordIdentity");
         }
+        // 重置密码多半是因为账号被盗：已有会话必须一起作废（否则攻击者的 refresh token
+        // 还能续期到 30 天）。会员 access token 是无状态的，到期前仍有效（最长 12 小时）
+        tokenService.revokeAllRefreshTokens(Domain.MEMBER, id);
         String hash = passwordEncoder.encode(password);
         auths.forEach(auth -> {
             auth.setCredential(hash);
@@ -114,10 +121,12 @@ public class MemberMgmtService {
             throw new BizException("至少保留一种登录方式", "member.lastIdentity");
         }
         authMapper.deleteById(authId);
+        // 解绑（如怀疑某条身份被冒用）同样意味着「请重新登录」
+        tokenService.revokeAllRefreshTokens(Domain.MEMBER, memberId);
     }
 
     public Page<MemberLoginLog> loginLogs(Long memberId, long page, long size) {
-        return loginLogMapper.selectPage(Page.of(page, size),
+        return loginLogMapper.selectPage(Pages.of(page, size),
                 Wrappers.<MemberLoginLog>lambdaQuery()
                         .eq(MemberLoginLog::getMemberId, memberId)
                         .orderByDesc(MemberLoginLog::getCreatedAt));

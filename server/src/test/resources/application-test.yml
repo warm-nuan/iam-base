@@ -1,0 +1,13 @@
+# 集成测试（src/test/java/com/iambase/it）专用的 Spring profile：
+# 数据源由 Testcontainers 在运行期注入；这里放宽几个「仅限联调」的开关，好让注册 / 发短信流程能跑通
+iam:
+  sms:
+    echo-code: true
+    # 同一个测试号码会被反复发送，不设的话第 7 次起被日上限挡住
+    daily-limit: 0
+  login:
+    # 所有测试类的失败登录都来自 127.0.0.1，共享同一个 Spring 上下文时累计数不确定；
+    # 来源限流由 SourceThrottleIntegrationTest 用独立上下文 + 独立来源地址覆盖
+    ip-max-failures: 0
+  # 每日维护任务在测试里没有意义
+  housekeeping-cron: "-"

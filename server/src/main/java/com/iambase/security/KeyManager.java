@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -47,6 +49,11 @@ public class KeyManager {
         Path priv = dir.resolve(domain.name().toLowerCase() + "-private.pem");
         Path pub = dir.resolve(domain.name().toLowerCase() + "-public.pem");
         KeyFactory kf = KeyFactory.getInstance("RSA");
+        if (!Files.exists(priv) && Files.exists(pub) || Files.exists(priv) && !Files.exists(pub)) {
+            // 只剩一半：不重新生成——那等于静默换钥，已签发的 token 全部作废。宁可启动失败
+            throw new IllegalStateException("签名密钥文件不完整（" + priv.getFileName() + " / " + pub.getFileName()
+                    + " 只存在其一）。请从备份恢复缺失的文件；确认不需要保留旧 token 时，把两份文件一并删除后重启即可重新生成");
+        }
         if (Files.exists(priv) && Files.exists(pub)) {
             PrivateKey privateKey = kf.generatePrivate(new PKCS8EncodedKeySpec(readPem(priv)));
             PublicKey publicKey = kf.generatePublic(new X509EncodedKeySpec(readPem(pub)));
@@ -88,6 +95,17 @@ public class KeyManager {
 
     private static void writePem(Path path, byte[] der, String type) throws Exception {
         String base64 = Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(der);
-        Files.writeString(path, "-----BEGIN " + type + "-----\n" + base64 + "\n-----END " + type + "-----\n");
+        String pem = "-----BEGIN " + type + "-----\n" + base64 + "\n-----END " + type + "-----\n";
+        try {
+            // 私钥落盘即 600（仅属主可读写）：泄露的私钥可以伪造任意 token
+            try (var channel = Files.newByteChannel(path,
+                    java.util.Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE),
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
+                channel.write(java.nio.ByteBuffer.wrap(pem.getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+            }
+        } catch (UnsupportedOperationException e) {
+            // 非 POSIX 文件系统（如 Windows）：退回默认权限，由部署方自行收紧目录权限
+            Files.writeString(path, pem, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        }
     }
 }

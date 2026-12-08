@@ -2,6 +2,7 @@ package com.iambase.modules.system.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.iambase.common.Pages;
 import com.iambase.modules.system.entity.SysAuditLog;
 import com.iambase.modules.system.entity.SysLoginLog;
 import com.iambase.modules.system.mapper.SysAuditLogMapper;
@@ -22,7 +23,7 @@ public class SysLogService {
 
     public Page<SysAuditLog> auditPage(long page, long size, String username,
                                        String module, Integer status) {
-        return auditLogMapper.selectPage(Page.of(page, size),
+        return auditLogMapper.selectPage(Pages.of(page, size),
                 Wrappers.<SysAuditLog>lambdaQuery()
                         .like(username != null && !username.isBlank(), SysAuditLog::getUsername, username)
                         .like(module != null && !module.isBlank(), SysAuditLog::getModule, module)
@@ -31,7 +32,7 @@ public class SysLogService {
     }
 
     public Page<SysLoginLog> loginPage(long page, long size, String username, Integer success) {
-        return loginLogMapper.selectPage(Page.of(page, size),
+        return loginLogMapper.selectPage(Pages.of(page, size),
                 Wrappers.<SysLoginLog>lambdaQuery()
                         .like(username != null && !username.isBlank(), SysLoginLog::getUsername, username)
                         .eq(success != null, SysLoginLog::getSuccess, success)

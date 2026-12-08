@@ -74,4 +74,69 @@ class SlideCaptchaServiceTest {
                 () -> service.verify(new SlideCaptchaService.Attempt(c.captchaId(), target, 10L)));
         assertEquals(ApiCodes.CAPTCHA_INVALID, e.getCode());
     }
+
+    @Test
+    void ipRateLimitKicksInAfterTwentyChallengesPerMinute() {
+        for (int i = 0; i < 20; i++) {
+            service.issue("203.0.113.9");
+        }
+        BizException e = assertThrows(BizException.class, () -> service.issue("203.0.113.9"));
+        assertEquals(429, e.getCode());
+        assertEquals("captcha.throttled", e.getMsgKey());
+    }
+
+    @Test
+    void ipRateLimitIsPerIpAndSkipsUnknownIp() {
+        for (int i = 0; i < 20; i++) {
+            service.issue("198.51.100.1");
+        }
+        assertThrows(BizException.class, () -> service.issue("198.51.100.1"));
+
+        // 另一个 IP 不受影响；取不到 IP 的请求不参与频控（不能因空值把所有人一起限住）
+        assertTrue(service.issue("198.51.100.2").captchaId() != null);
+        for (int i = 0; i < 25; i++) {
+            assertTrue(service.issue(null).captchaId() != null);
+            assertTrue(service.issue("").captchaId() != null);
+        }
+    }
+
+    @Test
+    void blankAttemptRequiresCaptcha() {
+        BizException e = assertThrows(BizException.class,
+                () -> service.verify(new SlideCaptchaService.Attempt("  ", 10, 500L)));
+        assertEquals(ApiCodes.CAPTCHA_REQUIRED, e.getCode());
+        assertThrows(BizException.class,
+                () -> service.verify(new SlideCaptchaService.Attempt("id", null, 500L)));
+    }
+
+    @Test
+    void unknownOrExpiredChallengeIsRejectedAsInvalid() {
+        // 从未签发过的 captchaId（或 TTL 已过的）按「已过期」处理，且不泄露区别
+        BizException e = assertThrows(BizException.class,
+                () -> service.verify(new SlideCaptchaService.Attempt("no-such-id", 10, 500L)));
+        assertEquals(ApiCodes.CAPTCHA_INVALID, e.getCode());
+        assertEquals("captcha.expired", e.getMsgKey());
+    }
+
+    @Test
+    void dragOutsideHumanSpeedRangeIsRejected() {
+        SlideCaptchaService.Challenge c = service.issue("1.2.3.7");
+        int target = service.targetOf(c.captchaId());
+        // 慢于 10 分钟同样不接受：题目早已过期之外，也可能是挂机脚本
+        BizException e = assertThrows(BizException.class,
+                () -> service.verify(new SlideCaptchaService.Attempt(c.captchaId(), target, 11 * 60 * 1000L)));
+        assertEquals(ApiCodes.CAPTCHA_INVALID, e.getCode());
+        assertEquals("captcha.invalid", e.getMsgKey());
+    }
+
+    @Test
+    void challengeIdsAreUniqueAndUrlSafe() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String id = service.issue(null).captchaId();
+            assertTrue(id.matches("[A-Za-z0-9_-]+"), id);
+            ids.add(id);
+        }
+        assertEquals(200, ids.size());
+    }
 }

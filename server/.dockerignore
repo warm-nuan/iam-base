@@ -4,5 +4,7 @@ target
 # 红线：JWT 签名密钥严禁进入镜像（密钥通过 compose 的 bind mount 挂入）
 config/keys
 
+# 测试源码不进镜像：镜像构建不依赖测试能否编译（CI 另行 mvn test）
+src/test
 .git
 *.md

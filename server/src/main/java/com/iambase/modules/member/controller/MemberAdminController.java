@@ -10,6 +10,8 @@ import com.iambase.modules.member.entity.MemberUser;
 import com.iambase.modules.member.service.MemberMgmtService;
 import com.iambase.security.RequiresPermission;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -41,7 +43,8 @@ public class MemberAdminController {
         return R.ok(PageResult.of(result));
     }
 
-    public record StatusReq(@NotNull Integer status) {}
+    public record StatusReq(@NotNull @Min(value = 0, message = "状态只能是 0 或 1") @Max(value = 1, message = "状态只能是 0 或 1")
+                            Integer status) {}
 
     @PutMapping("/{id}/status")
     @RequiresPermission("member:update")

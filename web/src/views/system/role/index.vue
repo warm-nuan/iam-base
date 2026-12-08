@@ -107,7 +107,7 @@ const dialog = reactive({
   isCreate: true,
   form: {} as Record<string, any>,
 })
-const assign = reactive({ visible: false, roleId: 0 })
+const assign = reactive({ visible: false, roleId: '' })
 
 async function load() {
   loading.value = true
@@ -150,14 +150,14 @@ async function save() {
 async function openAssign(row: any) {
   assign.roleId = row.id
   assign.visible = true
-  const ids = (await roleApi.menuIds(row.id)) as number[]
+  const ids = (await roleApi.menuIds(row.id)) as string[]
   // 勾选叶子节点即可（父级半选状态由组件计算，保存时会带上半选 key）
   const leafIds = collectLeafIds(menuTree.value, new Set(ids))
   setTimeout(() => treeRef.value?.setCheckedKeys(leafIds))
 }
 
-function collectLeafIds(nodes: any[], owned: Set<number>): number[] {
-  const result: number[] = []
+function collectLeafIds(nodes: any[], owned: Set<string>): string[] {
+  const result: string[] = []
   for (const n of nodes) {
     if (n.children?.length) {
       result.push(...collectLeafIds(n.children, owned))

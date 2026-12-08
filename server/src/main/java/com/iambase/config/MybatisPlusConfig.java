@@ -31,7 +31,10 @@ public class MybatisPlusConfig {
 
             @Override
             public void updateFill(MetaObject metaObject) {
-                strictUpdateFill(metaObject, "updatedAt", LocalDateTime.class, LocalDateTime.now());
+                // 必须用 setFieldValByName 而不是 strictUpdateFill：strict 版只在字段为 null 时才填，
+                // 而从库里查出来的实体 updatedAt 一定非空——结果 updateById(实体) 把旧值原样写回 SET，
+                // 列上的 ON UPDATE CURRENT_TIMESTAMP 也被这个显式赋值盖掉，updated_at 永远停在创建那一刻
+                setFieldValByName("updatedAt", LocalDateTime.now(), metaObject);
             }
         };
     }

@@ -6,11 +6,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.Map;
 
 /**
  * 微信小程序 code2session。appid/secret 走 iam.wechat.* 配置；
  * 未配置时调用会得到明确的业务错误。
+ *
+ * <p>HTTP 客户端由 Spring Boot 自动配置的 {@link RestClient.Builder} 构建（而不是在字段里
+ * {@code RestClient.create()}）：这样全局的转换器 / 超时定制会生效，测试也能把它绑到桩服务器上。
  */
 @Component
 public class WeChatClient {
@@ -18,10 +22,11 @@ public class WeChatClient {
     public record Session(String openid, String unionid) {}
 
     private final IamProperties props;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
 
-    public WeChatClient(IamProperties props) {
+    public WeChatClient(IamProperties props, RestClient.Builder restClientBuilder) {
         this.props = props;
+        this.restClient = restClientBuilder.build();
     }
 
     public Session code2session(String code) {
@@ -38,7 +43,9 @@ public class WeChatClient {
                 .toUriString();
         Map<?, ?> body;
         try {
-            body = restClient.get().uri(url).retrieve().body(Map.class);
+            // url 已由 UriComponentsBuilder 编码完毕：按现成的 URI 发送。
+            // uri(String) 会把入参当 URI 模板再编码一遍，值里的 %3D 会变成 %253D
+            body = restClient.get().uri(URI.create(url)).retrieve().body(Map.class);
         } catch (Exception e) {
             throw new BizException("微信接口调用失败: " + e.getMessage(), "wechat.apiError", e.getMessage());
         }

@@ -18,6 +18,7 @@ import com.iambase.security.TokenService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -33,7 +34,8 @@ public class MemberAuthService {
 
     public record MemberTokens(String accessToken, String refreshToken, MemberUser member) {}
 
-    private static final Pattern PHONE = Pattern.compile("^1\\d{10}$");
+    /** 会员域手机号是登录标识（短信下发对象）：大陆手机号 1[3-9] 开头 11 位，与管理端 Formats 的国内段一致 */
+    static final Pattern PHONE = Pattern.compile("^1[3-9]\\d{9}$");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final MemberUserMapper memberUserMapper;
@@ -66,11 +68,19 @@ public class MemberAuthService {
 
     // ────────────────────────── 注册 / 登录 ──────────────────────────
 
-    public MemberTokens register(String phone, String password, String nickname,
+    /**
+     * 手机号 + 密码注册。必须带短信验证码：注册即建立「这个手机号属于此人」的归属关系，
+     * 不验证的话任何人都能用别人的手机号配自己的密码抢先注册——机主日后用短信登录
+     * 会登进同一个会员，抢注者仍保有密码登录权限（典型的预劫持）。
+     */
+    @Transactional
+    public MemberTokens register(String phone, String code, String password, String nickname,
                                  String ip, String userAgent) {
         if (!PHONE.matcher(phone).matches()) {
             throw new BizException("手机号格式不正确", "member.invalidPhone");
         }
+        // 先验证归属，再查重 / 落库
+        smsCodeService.verify(phone, code);
         if (findAuth("phone", phone) != null) {
             throw new BizException("该手机号已注册", "member.phoneRegistered");
         }
@@ -89,13 +99,21 @@ public class MemberAuthService {
 
     /**
      * 密码登录：锁定检查 → 滑块验证（连续失败达到阈值后）→ 密码校验。
-     * 密码错误累计失败次数，达到上限锁定 24 小时（到期自动解锁）。
+     * 密码错误累计失败次数，达到上限锁定账号（默认 2 小时，到期自动解锁）。
      */
     public MemberTokens loginPassword(String identifier, String password,
                                       String ip, String userAgent,
                                       SlideCaptchaService.Attempt captcha) {
         String guardKey = LoginGuardService.memberKey(identifier);
-        loginGuard.checkAndVerifyCaptcha(guardKey, captcha);
+        try {
+            loginGuard.checkAndVerifyCaptcha(guardKey, captcha);
+        } catch (BizException e) {
+            // 被来源限制拒绝的请求不记登录日志（见 LoginGuardService）
+            if (!LoginGuardService.isSourceThrottled(e)) {
+                failLog("password", identifier, ip, userAgent, e.getMessage());
+            }
+            throw e;
+        }
         List<MemberAuth> auths = authMapper.selectList(
                 Wrappers.<MemberAuth>lambdaQuery()
                         .eq(MemberAuth::getIdentifier, identifier)
@@ -188,11 +206,13 @@ public class MemberAuthService {
         MemberUser member = memberUserMapper.selectById(auth.getMemberId());
         if (member == null) {
             failLog(identityType, identifier, ip, userAgent, "会员不存在");
-            throw new BizException("账号不存在", "auth.userMissing");
+            // 与拦截器 / 其它登录失败一致：账号不可用一律 401（400 会被客户端当成普通的业务提示）
+            throw new BizException(401, "账号不存在", "auth.userMissing");
         }
         if (member.getStatus() == null || member.getStatus() != 1) {
             failLog(identityType, identifier, ip, userAgent, "账号已被禁用");
-            throw new BizException("账号已被禁用", "auth.disabled");
+            // 登录接口的 401 会被客户端当成「未登录 / 会话过期」：禁用是业务拒绝，用 403
+            throw new BizException(403, "账号已被禁用", "auth.disabled");
         }
         return issue(member, identityType, identifier, ip, userAgent);
     }
@@ -213,18 +233,26 @@ public class MemberAuthService {
         loginLog(null, identityType, identifier, ip, userAgent, false, reason);
     }
 
+    /** 登录记录：入参按列宽截断；写失败只丢日志，不能盖掉真正的登录结果 */
     private void loginLog(Long memberId, String identityType, String identifier,
                           String ip, String userAgent, boolean success, String reason) {
-        MemberLoginLog log = new MemberLoginLog();
-        log.setMemberId(memberId);
-        log.setIdentityType(identityType);
-        log.setIdentifier(identifier);
-        log.setIp(ip == null ? "" : ip);
-        log.setUserAgent(userAgent == null ? "" :
-                userAgent.substring(0, Math.min(255, userAgent.length())));
-        log.setSuccess(success ? 1 : 0);
-        log.setFailReason(reason);
-        loginLogMapper.insert(log);
+        try {
+            MemberLoginLog log = new MemberLoginLog();
+            log.setMemberId(memberId);
+            log.setIdentityType(identityType);
+            log.setIdentifier(cut(identifier, 128));
+            log.setIp(ip == null ? "" : ip);
+            log.setUserAgent(cut(userAgent, 255));
+            log.setSuccess(success ? 1 : 0);
+            log.setFailReason(cut(reason, 128));
+            loginLogMapper.insert(log);
+        } catch (Exception ignored) {
+            // 日志写入失败不影响登录
+        }
+    }
+
+    private static String cut(String value, int max) {
+        return value == null ? "" : value.substring(0, Math.min(max, value.length()));
     }
 
     private MemberAuth findAuth(String identityType, String identifier) {

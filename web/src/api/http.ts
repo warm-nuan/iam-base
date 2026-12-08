@@ -1,14 +1,24 @@
 import axios from 'axios'
+import type { AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { i18n } from '@/i18n'
+import { BizCode } from './system'
 import { classifyHttpError } from './httpError'
+import { useAuthStore } from '@/stores/auth'
 
 const STORAGE_KEY = 'iam_admin_token'
 
 export interface TokenPair {
   accessToken: string
   refreshToken: string
+}
+
+/** 后端统一响应 R 的形状 */
+export interface Envelope<T> {
+  code: number
+  msg: string
+  data: T
 }
 
 export function loadTokens(): TokenPair | null {
@@ -48,8 +58,8 @@ async function tryRefresh(): Promise<boolean> {
       const t = loadTokens()
       if (!t?.refreshToken) return false
       try {
-        // 用裸 axios，避免递归走拦截器
-        const { data } = await axios.post('/api/admin/auth/refresh', {
+        // 用裸 axios，避免递归走拦截器——因此拿到的是完整响应，不是拆包后的 data
+        const { data } = await axios.post<AxiosResponse<Envelope<TokenPair>>>('/api/admin/auth/refresh', {
           refreshToken: t.refreshToken,
         })
         if (data.code === 0) {
@@ -68,8 +78,17 @@ async function tryRefresh(): Promise<boolean> {
   return refreshing
 }
 
+/**
+ * 会话失效 → 回登录页。除了清 token 还要清上一个账号的菜单 / 权限 / 动态路由：
+ * 下次登录若换了账号，路由守卫看到 loaded=true 就不会再拉 /me，界面会沿用旧账号的菜单。
+ */
 function gotoLogin() {
   clearTokens()
+  try {
+    useAuthStore().reset()
+  } catch {
+    /* Pinia 尚未就绪（极早期请求）：只清 token */
+  }
   if (router.currentRoute.value.path !== '/login') {
     router.push('/login')
   }
@@ -104,6 +123,12 @@ http.interceptors.response.use(
       gotoLogin()
       return Promise.reject(new Error(body.msg))
     }
+    if (body.code === BizCode.PASSWORD_CHANGE_REQUIRED) {
+      // 强制改密期间其余接口被拒是预期内的（改密弹窗已盖在页面上）：不弹提示、不算会话失效
+      const error = new Error(body.msg) as Error & { code?: number }
+      error.code = body.code
+      return Promise.reject(error)
+    }
     ElMessage.error(body.msg || i18n.global.t('http.requestFail'))
     // 业务错误：把 code 挂到 Error 上，调用方可按 code 分支（如 4001 需要滑块验证）
     const error = new Error(body.msg || i18n.global.t('http.requestFail')) as Error & { code?: number }
@@ -112,6 +137,13 @@ http.interceptors.response.use(
   },
   async (err) => {
     const status = err.response?.status
+    // 强制改密期间的拒绝（HTTP 403 + code 4003）走的是非 2xx 分支：同样静默处理
+    if (err.response?.data?.code === BizCode.PASSWORD_CHANGE_REQUIRED) {
+      const body = err.response.data
+      const error = new Error(body.msg) as Error & { code?: number }
+      error.code = body.code
+      return Promise.reject(error)
+    }
     if (status === 401) {
       const cfg = err.config
       if ((await tryRefresh()) && cfg && !cfg._retried) {

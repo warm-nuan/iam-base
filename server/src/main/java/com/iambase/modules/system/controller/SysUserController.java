@@ -11,9 +11,12 @@ import com.iambase.modules.system.service.SysUserService;
 import com.iambase.security.AuthContext;
 import com.iambase.security.RequiresPermission;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -41,7 +44,7 @@ public class SysUserController {
     public record CreateReq(@NotBlank @Pattern(regexp = "^[a-zA-Z0-9_]{3,32}$", message = "3-32位字母数字下划线")
                             String username,
                             @NotBlank @StrongPassword String password,
-                            String nickname,
+                            @Size(max = 64, message = "昵称最长64字符") String nickname,
                             @Pattern(regexp = Formats.EMAIL, message = "邮箱格式不正确") String email,
                             @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone,
                             List<Long> roleIds) {}
@@ -51,20 +54,23 @@ public class SysUserController {
     @AuditLog(module = "用户管理", action = "创建用户")
     public R<Void> create(@Valid @RequestBody CreateReq req) {
         userService.create(req.username(), req.password(), req.nickname(),
-                req.email(), req.phone(), req.roleIds());
+                req.email(), req.phone(), req.roleIds(), AuthContext.get().userId());
         return R.ok();
     }
 
-    public record UpdateReq(@NotNull Long id, String nickname,
+    public record UpdateReq(@NotNull Long id,
+                            @Size(max = 64, message = "昵称最长64字符") String nickname,
                             @Pattern(regexp = Formats.EMAIL, message = "邮箱格式不正确") String email,
                             @Pattern(regexp = Formats.PHONE, message = "手机号格式不正确") String phone,
+                            @Min(value = 0, message = "状态只能是 0 或 1") @Max(value = 1, message = "状态只能是 0 或 1")
                             Integer status) {}
 
     @PutMapping
     @RequiresPermission("user:update")
     @AuditLog(module = "用户管理", action = "更新用户")
     public R<Void> update(@Valid @RequestBody UpdateReq req) {
-        userService.update(req.id(), req.nickname(), req.email(), req.phone(), req.status());
+        userService.update(req.id(), req.nickname(), req.email(), req.phone(), req.status(),
+                AuthContext.get().userId());
         return R.ok();
     }
 
@@ -74,7 +80,7 @@ public class SysUserController {
     @RequiresPermission("user:resetpwd")
     @AuditLog(module = "用户管理", action = "重置密码")
     public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody PasswordReq req) {
-        userService.resetPassword(id, req.password());
+        userService.resetPassword(id, req.password(), AuthContext.get().userId());
         return R.ok();
     }
 
@@ -92,7 +98,7 @@ public class SysUserController {
     @RequiresPermission("user:update")
     @AuditLog(module = "用户管理", action = "分配角色")
     public R<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody RolesReq req) {
-        userService.assignRoles(id, req.roleIds());
+        userService.assignRoles(id, req.roleIds(), AuthContext.get().userId());
         return R.ok();
     }
 

@@ -22,6 +22,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -127,7 +128,11 @@ public class TokenService {
         return raw;
     }
 
-    /** 校验并消费（轮换制：旧 refresh token 立即作废）。返回 userId。 */
+    /**
+     * 校验并消费（轮换制：旧 refresh token 立即作废）。返回 userId。
+     * 消费是一条带条件的 DELETE：并发的两个请求拿着同一个 token 进来，只有一个删得到行，
+     * 另一个按无效处理——否则「用一次即作废」在并发下不成立。
+     */
     public long consumeRefreshToken(String raw, Domain expected) {
         SysRefreshToken entity = refreshTokenMapper.selectOne(
                 Wrappers.<SysRefreshToken>lambdaQuery()
@@ -138,7 +143,13 @@ public class TokenService {
         if (!entity.getDomain().equalsIgnoreCase(expected.name())) {
             throw new BizException(401, "refresh token 身份域不匹配", "refresh.domainMismatch");
         }
-        refreshTokenMapper.deleteById(entity.getId());
+        int consumed = refreshTokenMapper.delete(Wrappers.<SysRefreshToken>lambdaQuery()
+                .eq(SysRefreshToken::getId, entity.getId())
+                .eq(SysRefreshToken::getTokenHash, entity.getTokenHash()));
+        if (consumed == 0) {
+            // 已被并发请求消费：同一个 token 不能换出两对新会话
+            throw new BizException(401, "refresh token 无效", "refresh.invalid");
+        }
         if (entity.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BizException(401, "refresh token 已过期，请重新登录", "refresh.expired");
         }
@@ -158,6 +169,16 @@ public class TokenService {
         refreshTokenMapper.delete(Wrappers.<SysRefreshToken>lambdaQuery()
                 .eq(SysRefreshToken::getDomain, domain.name().toLowerCase())
                 .eq(SysRefreshToken::getUserId, userId));
+    }
+
+    /**
+     * 清理已过期的 refresh token 行。refresh token 只在「被使用 / 被吊销」时删除，
+     * 用户直接关掉浏览器的那一部分会永远留在表里——每次登录 +1 行，不清理只增不减。
+     * 由 {@code HousekeepingJob} 每天低峰调用；多实例各自跑也只是重复删同一批不存在的行，无需加锁。
+     */
+    public void purgeExpiredRefreshTokens() {
+        refreshTokenMapper.delete(Wrappers.<SysRefreshToken>lambdaQuery()
+                .lt(SysRefreshToken::getExpiresAt, LocalDateTime.now()));
     }
 
     // ────────────────────────── helper ──────────────────────────
