@@ -97,6 +97,8 @@ class AuthInterceptorTest {
                 new AccountGuard(sysUserMapper, memberUserMapper), new ObjectMapper(),
                 TestSupport.messages());
         response = new MockHttpServletResponse();
+        // 本类直接调拦截器、没有 DispatcherServlet 定下的请求语言：按生产默认语言起算，不随机器语言变
+        LocaleContextHolder.setLocale(TestSupport.defaultLocale());
     }
 
     @AfterEach

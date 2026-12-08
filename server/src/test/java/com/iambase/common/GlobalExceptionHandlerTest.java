@@ -2,6 +2,7 @@ package com.iambase.common;
 
 import com.iambase.testutil.TestSupport;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.MethodParameter;
@@ -42,6 +43,12 @@ class GlobalExceptionHandlerTest {
             new MockHttpInputMessage("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler(TestSupport.messages());
+
+    // 本类直接调处理器、没有 DispatcherServlet 定下的请求语言：按生产默认语言起算，不随机器语言变
+    @BeforeEach
+    void useDefaultLocale() {
+        LocaleContextHolder.setLocale(TestSupport.defaultLocale());
+    }
 
     @AfterEach
     void resetLocale() {

@@ -5,9 +5,7 @@ import com.iambase.common.GlobalExceptionHandler;
 import com.iambase.config.JacksonConfig;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,7 +14,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.util.Locale;
-import java.util.Properties;
 
 /** 控制器层测试的公共装配：standalone MockMvc + 生产同款的 JSON 约定、统一异常出口与默认语言 */
 public final class ControllerTestSupport {
@@ -44,7 +41,7 @@ public final class ControllerTestSupport {
         return MockMvcBuilders.standaloneSetup(controllers)
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(MAPPER))
                 .setControllerAdvice(new GlobalExceptionHandler(TestSupport.messages()))
-                .addInterceptors(new DefaultLocaleInterceptor(defaultLocale()))
+                .addInterceptors(new DefaultLocaleInterceptor(TestSupport.defaultLocale()))
                 .build();
     }
 
@@ -54,17 +51,6 @@ public final class ControllerTestSupport {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    private static Locale defaultLocale() {
-        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
-        yaml.setResources(new ClassPathResource("application.yml"));
-        Properties props = yaml.getObject();
-        String locale = props == null ? null : props.getProperty("spring.web.locale");
-        if (locale == null || locale.isBlank()) {
-            throw new IllegalStateException("application.yml 未配置 spring.web.locale：业务文案的默认语言不明确");
-        }
-        return Locale.forLanguageTag(locale.trim());
     }
 
     /** 模拟 {@code spring.web.locale}：请求没带 Accept-Language 时按配置的默认语言解析文案 */

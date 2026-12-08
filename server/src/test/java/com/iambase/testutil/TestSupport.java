@@ -16,10 +16,14 @@ import com.iambase.modules.system.entity.SysRoleMenu;
 import com.iambase.modules.system.entity.SysUser;
 import com.iambase.modules.system.entity.SysUserRole;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.core.io.ClassPathResource;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
 
 /**
  * 单元测试公用工具（非测试类）。
@@ -73,6 +77,26 @@ public final class TestSupport {
         source.setDefaultEncoding("UTF-8");
         source.setFallbackToSystemLocale(false);
         return new Messages(source);
+    }
+
+    /**
+     * 生产默认语言，取自 application.yml 的 {@code spring.web.locale}（真实应用靠它决定
+     * 「不带 Accept-Language 时用哪种语言」）。
+     *
+     * <p>凡是不经过 DispatcherServlet、直接调用 {@link GlobalExceptionHandler} /
+     * {@link AuthInterceptor} 这类写响应组件的单测，必须在 @BeforeEach 里
+     * {@code LocaleContextHolder.setLocale(TestSupport.defaultLocale())}：否则
+     * {@link Messages#resolve} 退到 JVM 默认语言，断言的中文文案在英文系统的 CI 上会变成英文。</p>
+     */
+    public static Locale defaultLocale() {
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+        Properties props = yaml.getObject();
+        String locale = props == null ? null : props.getProperty("spring.web.locale");
+        if (locale == null || locale.isBlank()) {
+            throw new IllegalStateException("application.yml 未配置 spring.web.locale：业务文案的默认语言不明确");
+        }
+        return Locale.forLanguageTag(locale.trim());
     }
 
     public static String sha256Hex(String raw) throws Exception {
