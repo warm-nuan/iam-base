@@ -4,7 +4,7 @@ Notable, user-visible changes to IAM-Base. The format follows [Keep a Changelog]
 
 ## [Unreleased]
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-08
 
 First release.
 

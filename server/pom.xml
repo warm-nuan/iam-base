@@ -13,7 +13,7 @@
 
     <groupId>com.iambase</groupId>
     <artifactId>iam-server</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>iam-server</name>
     <description>iam-base backend: admin RBAC + member auth, dual-domain RS256 JWT</description>
 
